@@ -1,51 +1,74 @@
 package com.nganu.delivery_dash.service;
 
+import com.nganu.delivery_dash.dto.request.SessionEndRequest;
+import com.nganu.delivery_dash.entity.DeliveryHistory;
 import com.nganu.delivery_dash.entity.Session;
 import com.nganu.delivery_dash.entity.User;
+import com.nganu.delivery_dash.repository.DeliveryHistoryRepository;
 import com.nganu.delivery_dash.repository.SensorLogRepository;
+import com.nganu.delivery_dash.repository.SensorLogRepository.SensorStats;
 import com.nganu.delivery_dash.repository.SessionRepository;
+import com.nganu.delivery_dash.security.AuthPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
- * Satu-satunya pintu untuk MEMULAI sesi (web manual maupun RFID/Unity).
+ * Pintu tunggal siklus hidup sesi: MULAI (web/RFID/Unity) dan AKHIRI (web/Unity/otomatis).
  *
- * Aturan (hanya ada 1 sepeda, jadi maksimal 1 sesi "active"):
+ * Aturan mulai (hanya ada 1 sepeda, jadi maksimal 1 sesi "active"):
  *  - tidak ada sesi aktif                     -> buat sesi baru
  *  - sesi aktif milik user yang SAMA          -> pakai sesi itu (tidak membuat duplikat)
  *  - sesi aktif milik user LAIN & masih segar -> 409 Conflict (TIDAK menimpa)
- *  - sesi aktif milik user lain & basi        -> ditandai "abandoned", lalu sesi baru dibuat
+ *  - sesi aktif milik user lain & basi        -> ditandai "abandoned" (statistik tetap dihitung), lalu sesi baru
  *
  * "Basi" = tidak ada pembacaan valid (bpm terbaca & link Slave hidup) selama session.stale-minutes
  * (default 30 menit); jika belum ada pembacaan valid sama sekali, dihitung dari startTime.
  *
- * Method ini sengaja TIDAK @Transactional: synchronized + transaksi Spring melepas lock sebelum commit,
+ * startSession sengaja TIDAK @Transactional: synchronized + transaksi Spring melepas lock sebelum commit,
  * sehingga dua request bisa lolos bersamaan. Tanpa transaksi, tiap save() langsung commit di dalam lock.
  * Berlaku untuk SATU instance backend; untuk beberapa instance perlu kunci di level database.
+ *
+ * Aturan akhiri: hanya sesi berstatus "active" yang boleh diakhiri (selain itu 409), dan baris sesi
+ * dikunci (SELECT ... FOR UPDATE) agar web & Unity tidak saling menimpa.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SessionService {
 
+    public static final String ACTIVE = "active";
+    public static final String COMPLETED = "completed";
+    public static final String ABANDONED = "abandoned";
+
     private final SessionRepository sessionRepository;
     private final SensorLogRepository sensorLogRepository;
+    private final DeliveryHistoryRepository deliveryHistoryRepository;
+    private final CalorieService calorieService;
+    private final SystemLogService systemLogService;
 
     @Value("${session.stale-minutes:30}")
     private long staleMinutes;
 
+    /** Keliling roda (meter) untuk estimasi jarak & kecepatan dari RPM. */
+    @Value("${session.wheel-circumference-m:2.1}")
+    private double wheelCircumferenceM;
+
     public record StartResult(Session session, boolean resumed) {}
+
+    // ------------------------------------------------------------------ MULAI
 
     public synchronized StartResult startSession(User user, String source) {
         List<Session> actives = sessionRepository.findActiveWithUser();   // terbaru lebih dulu
-
         Session holder = null;
         for (Session s : actives) {
             if (holder == null && !isStale(s)) {
@@ -69,7 +92,7 @@ public class SessionService {
 
         Session created = sessionRepository.save(Session.builder()
                 .user(user)
-                .status("active")
+                .status(ACTIVE)
                 .weightKg(user.getWeightKg())
                 .startTime(LocalDateTime.now())
                 .build());
@@ -77,15 +100,129 @@ public class SessionService {
         return new StartResult(created, false);
     }
 
+    /** Sesi aktif milik user (untuk memulihkan dashboard setelah refresh). */
+    public Optional<Session> findActiveForUser(Long userId) {
+        return sessionRepository.findFirstByUser_UserIdAndStatusOrderByStartTimeDesc(userId, ACTIVE)
+                .filter(s -> !isStale(s));
+    }
+
+    // ------------------------------------------------------------------ AKHIRI
+
+    /** Diakhiri dari web dashboard: durasi dihitung server, statistik dari log sensor. */
+    @Transactional
+    public Session finishFromWeb(Long sessionId, AuthPrincipal caller) {
+        Session session = lockActive(sessionId);
+        if (!caller.isAdmin() && !session.getUser().getUserId().equals(caller.id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Sesi ini bukan milik Anda");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int durationSec = secondsBetween(session.getStartTime(), now);
+        applySensorStats(session, durationSec, true);
+        session.setStatus(COMPLETED);
+        session.setEndTime(now);
+        log.info("[session] sesi {} diakhiri dari WEB ({} dtk, {} kcal)", sessionId, durationSec, session.getCaloriesKcal());
+        return sessionRepository.save(session);
+    }
+
+    /** Diakhiri dari game Unity: ringkasan game dipakai, field yang kosong dilengkapi dari log sensor. */
+    @Transactional
+    public Session finishFromGame(Long sessionId, SessionEndRequest request) {
+        Session session = lockActive(sessionId);
+
+        session.setDurationSec(request.getDurationSec());
+        session.setDistanceM(request.getDistanceM());
+        session.setTotalScore(request.getTotalScore());
+        session.setAvgRpm(request.getAvgRpm());
+        session.setMaxRpm(request.getMaxRpm());
+        session.setAvgBpm(request.getAvgBpm());
+        session.setMaxBpm(request.getMaxBpm());
+        session.setCaloriesKcal(request.getCaloriesKcal() != null && request.getCaloriesKcal() > 0
+                ? request.getCaloriesKcal() : null);
+        applySensorStats(session, request.getDurationSec(), false);   // hanya mengisi yang null
+        session.setEndTime(LocalDateTime.now());
+        session.setStatus(COMPLETED);
+
+        if (request.getDeliveries() != null && !request.getDeliveries().isEmpty()) {
+            List<DeliveryHistory> histories = request.getDeliveries().stream()
+                    .map(dto -> DeliveryHistory.builder()
+                            .session(session)
+                            .packageCode(dto.getPackageCode())
+                            .startedAt(dto.getStartedAt() != null ? dto.getStartedAt() : session.getStartTime())
+                            .deliveredAt(dto.getDeliveredAt())
+                            .status(dto.getStatus())
+                            .distanceM(dto.getDistanceM())
+                            .score(dto.getScore() != null ? dto.getScore() : 0)
+                            .build())
+                    .toList();
+            deliveryHistoryRepository.saveAll(histories);
+        }
+        log.info("[session] sesi {} diakhiri dari UNITY (skor {})", sessionId, session.getTotalScore());
+        return sessionRepository.save(session);
+    }
+
+    // ------------------------------------------------------------------ helper
+
+    private Session lockActive(Long sessionId) {
+        Session session = sessionRepository.findByIdForUpdate(sessionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sesi tidak ditemukan"));
+        if (!ACTIVE.equals(session.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Sesi sudah berstatus '" + session.getStatus() + "' dan tidak bisa diakhiri lagi");
+        }
+        return session;
+    }
+
+    /**
+     * Mengisi statistik dari log sensor (dihitung di database).
+     * overwrite=true  -> semua nilai diganti hasil hitungan (web / otomatis)
+     * overwrite=false -> hanya field yang masih null (Unity mengirim sebagian)
+     */
+    private void applySensorStats(Session s, int durationSec, boolean overwrite) {
+        SensorStats st = sensorLogRepository.statsForSession(s.getSessionId());
+        Double avgBpm = st == null || st.getAvgBpm() == null ? null : round1(st.getAvgBpm());
+        Double avgRpm = st == null || st.getAvgRpm() == null ? null : round1(st.getAvgRpm());
+
+        s.setDurationSec(durationSec);
+        if (overwrite || s.getAvgBpm() == null) s.setAvgBpm(avgBpm);
+        if (overwrite || s.getMaxBpm() == null) s.setMaxBpm(st == null ? null : st.getMaxBpm());
+        if (overwrite || s.getAvgRpm() == null) s.setAvgRpm(avgRpm);
+        if (overwrite || s.getMaxRpm() == null) s.setMaxRpm(st == null ? null : st.getMaxRpm());
+        if (overwrite || s.getDistanceM() == null || s.getDistanceM() == 0) {
+            double rpm = s.getAvgRpm() == null ? 0 : s.getAvgRpm();
+            s.setDistanceM(round1(rpm * wheelCircumferenceM * durationSec / 60.0));
+        }
+        if (overwrite || s.getCaloriesKcal() == null) {
+            s.setCaloriesKcal(calorieService.estimate(s.getUser(), s.getWeightKg(), s.getAvgBpm(), s.getAvgRpm(), durationSec));
+        }
+    }
+
     private boolean isStale(Session s) {
-        LocalDateTime last = sensorLogRepository.findLastValidAt(s.getSessionId()).orElse(s.getStartTime());
+        LocalDateTime last = lastActivity(s);
         return last.isBefore(LocalDateTime.now().minusMinutes(staleMinutes));
     }
 
+    private LocalDateTime lastActivity(Session s) {
+        return sensorLogRepository.findLastValidAt(s.getSessionId()).orElse(s.getStartTime());
+    }
+
+    /** Sesi basi ditutup otomatis; durasi dihitung sampai pembacaan valid terakhir. */
     private void abandon(Session s, String reason) {
-        log.info("[session] sesi {} ditandai abandoned ({})", s.getSessionId(), reason);
-        s.setStatus("abandoned");
-        s.setEndTime(LocalDateTime.now());
+        LocalDateTime last = lastActivity(s);
+        applySensorStats(s, secondsBetween(s.getStartTime(), last), true);
+        s.setStatus(ABANDONED);
+        s.setEndTime(last);
         sessionRepository.save(s);
+        log.info("[session] sesi {} ditandai abandoned ({})", s.getSessionId(), reason);
+        systemLogService.record(SystemLogService.SESSION_ABANDONED,
+                "Sesi " + s.getSessionId() + " milik user " + s.getUser().getUserId() + " ditutup otomatis (" + reason + ")");
+    }
+
+    private static int secondsBetween(LocalDateTime from, LocalDateTime to) {
+        if (from == null || to == null || to.isBefore(from)) return 0;
+        return (int) Math.min(Integer.MAX_VALUE, Duration.between(from, to).getSeconds());
+    }
+
+    private static double round1(double v) {
+        return Math.round(v * 10.0) / 10.0;
     }
 }

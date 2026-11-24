@@ -1,5 +1,6 @@
 package com.nganu.delivery_dash.mqtt;
 
+import com.nganu.delivery_dash.service.SystemLogService;
 import com.nganu.delivery_dash.service.TelemetryService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -41,6 +42,7 @@ public class MqttTestListener implements MqttCallbackExtended {
     private String topicStatus;
 
     private final TelemetryService telemetryService;
+    private final SystemLogService systemLogService;
     private final ExecutorService dbWorker = Executors.newSingleThreadExecutor();
     private final AtomicLong savedCount = new AtomicLong();
     private volatile String lastResult = "none yet";
@@ -116,6 +118,9 @@ public class MqttTestListener implements MqttCallbackExtended {
     public void connectComplete(boolean reconnect, String serverURI) {
         log.info("[mqtt] connected to {} (reconnect={}) | subscribing to data='{}', status='{}'",
                 serverURI, reconnect, topicData, topicStatus);
+        if (reconnect) {
+            dbWorker.submit(() -> systemLogService.record(SystemLogService.MQTT_CONNECTED, "Tersambung kembali ke " + serverURI));
+        }
         try {
             client.subscribe(
                     new String[] { topicData, topicStatus },
@@ -139,13 +144,18 @@ public class MqttTestListener implements MqttCallbackExtended {
 
     @Override
     public void connectionLost(Throwable cause) {
-        log.warn("[mqtt] connection lost: {}", cause == null ? "?" : cause.getMessage());
+        String reason = cause == null ? "?" : cause.getMessage();
+        log.warn("[mqtt] connection lost: {}", reason);
+        dbWorker.submit(() -> systemLogService.record(SystemLogService.MQTT_DISCONNECT, "Koneksi broker terputus: " + reason));
     }
 
     @Override
     public void messageArrived(String topic, MqttMessage msg) {
         String text = new String(msg.getPayload(), StandardCharsets.UTF_8);
         if (topicStatus.equals(topic)) {
+            if (!text.equals(masterStatus)) {
+                dbWorker.submit(() -> systemLogService.record(SystemLogService.MASTER_STATUS, "Status master: " + text));
+            }
             masterStatus = text;
             log.info("[mqtt] master status = {}", text);
             return;
@@ -153,7 +163,7 @@ public class MqttTestListener implements MqttCallbackExtended {
         lastPayload = text;
         lastMessageAt = Instant.now();
         long n = messageCount.incrementAndGet();
-        log.info("[mqtt] #{} topic='{}' payload={}", n, topic, text);
+        log.debug("[mqtt] #{} topic='{}' payload={}", n, topic, text);
 
         dbWorker.submit(() -> {
             String result = telemetryService.handlePayload(text);
@@ -162,6 +172,9 @@ public class MqttTestListener implements MqttCallbackExtended {
             }
             if (!result.equals(lastResult)) {
                 log.info("[telemetry] {}", result);
+                if (result.startsWith("invalid") || result.startsWith("error")) {
+                    systemLogService.record(SystemLogService.TELEMETRY_INVALID, result + " | payload=" + text);
+                }
                 lastResult = result;
             }
         });

@@ -1,56 +1,56 @@
 package com.nganu.delivery_dash.controller;
 
-import com.nganu.delivery_dash.entity.SensorLog;
+import com.nganu.delivery_dash.dto.response.ChartDataResponse;
+import com.nganu.delivery_dash.dto.response.SessionSummaryResponse;
 import com.nganu.delivery_dash.entity.Session;
 import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.repository.SensorLogRepository;
 import com.nganu.delivery_dash.repository.SessionRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
+import com.nganu.delivery_dash.security.AuthPrincipal;
+import com.nganu.delivery_dash.service.GameApiService;
 import com.nganu.delivery_dash.service.SessionService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
+/**
+ * Endpoint sesi untuk web dashboard. Semua butuh token (lihat WebConfig);
+ * identitas user diambil dari token, BUKAN dari body request.
+ */
 @RestController
 @RequestMapping("/api/sessions")
-@CrossOrigin(origins = "*")
+@RequiredArgsConstructor
 public class SessionController {
 
     private final SessionRepository sessionRepository;
     private final UserRepository userRepository;
     private final SensorLogRepository sensorLogRepository;
     private final SessionService sessionService;
-
-    public SessionController(
-            SessionRepository sessionRepository,
-            UserRepository userRepository,
-            SensorLogRepository sensorLogRepository,
-            SessionService sessionService) {
-        this.sessionRepository = sessionRepository;
-        this.userRepository = userRepository;
-        this.sensorLogRepository = sensorLogRepository;
-        this.sessionService = sessionService;
-    }
+    private final GameApiService gameApiService;
 
     // Tanpa @Transactional: kunci di SessionService harus dilepas SETELAH data commit
     @PostMapping("/start")
-    public Map<String, Object> startSession(@RequestBody Map<String, Long> body) {
-        Long userId = body.get("userId");
-        if (userId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "userId wajib diisi");
+    public Map<String, Object> startSession(AuthPrincipal me) {
+        if (!me.isUser()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Hanya akun USER yang bisa memulai sesi");
         }
-
-        User user = userRepository.findById(userId)
+        User user = userRepository.findById(me.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User tidak ditemukan"));
-
-        // Satu pintu: tidak menimpa sesi user lain (409), melanjutkan sesi user yang sama
+        if (Boolean.FALSE.equals(user.getIsActive())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Akun pengguna tidak aktif");
+        }
         SessionService.StartResult result = sessionService.startSession(user, "WEB");
         Session saved = result.session();
 
@@ -62,89 +62,67 @@ public class SessionController {
         return response;
     }
 
-    @PostMapping("/{sessionId}/stop")
-    @Transactional
-    public Map<String, Object> stopSession(
-            @PathVariable Long sessionId,
-            @RequestBody(required = false) Map<String, Object> body) {
-
-        Session session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sesi tidak ditemukan"));
-
-        List<SensorLog> logs = sensorLogRepository.findBySession_SessionIdOrderByRecordedAtAsc(sessionId);
-
-        double avgBpm = logs.stream()
-                .map(SensorLog::getBpm)
-                .filter(Objects::nonNull)
-                .mapToInt(Integer::intValue)
-                .average()
-                .orElse(0.0);
-
-        int maxBpm = logs.stream()
-                .map(SensorLog::getBpm)
-                .filter(Objects::nonNull)
-                .mapToInt(Integer::intValue)
-                .max()
-                .orElse(0);
-
-        double avgRpm = logs.stream()
-                .map(SensorLog::getRpm)
-                .filter(Objects::nonNull)
-                .mapToDouble(Double::doubleValue)
-                .average()
-                .orElse(0.0);
-
-        double maxRpm = logs.stream()
-                .map(SensorLog::getRpm)
-                .filter(Objects::nonNull)
-                .mapToDouble(Double::doubleValue)
-                .max()
-                .orElse(0.0);
-
-        int durationSec = 0;
-        if (body != null && body.get("durationSec") instanceof Number) {
-            durationSec = ((Number) body.get("durationSec")).intValue();
-        }
-
-        double estimatedCalories = Math.round((durationSec / 60.0) * (avgRpm * 0.12) * 10.0) / 10.0;
-
-        session.setStatus("completed");
-        session.setEndTime(LocalDateTime.now());
-        session.setDurationSec(durationSec);
-        session.setAvgBpm(Math.round(avgBpm * 10.0) / 10.0);
-        session.setMaxBpm(maxBpm);
-        session.setAvgRpm(Math.round(avgRpm * 10.0) / 10.0);
-        session.setMaxRpm(maxRpm);
-        session.setCaloriesKcal(estimatedCalories);
-
-        sessionRepository.save(session);
-
+    /** Sesi aktif milik user yang login, untuk memulihkan dashboard setelah refresh. */
+    @GetMapping("/active")
+    public Map<String, Object> activeSession(AuthPrincipal me) {
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("sessionId", session.getSessionId());
-        response.put("status", session.getStatus());
-        response.put("durationSec", session.getDurationSec());
-        response.put("avgBpm", session.getAvgBpm());
-        response.put("avgRpm", session.getAvgRpm());
-        response.put("caloriesKcal", session.getCaloriesKcal());
+        SessionSummaryResponse active = me.isUser()
+                ? sessionService.findActiveForUser(me.id()).map(SessionSummaryResponse::from).orElse(null)
+                : null;
+        response.put("active", active != null);
+        response.put("session", active);
         return response;
     }
 
-    @GetMapping("/{sessionId}/latest")
-    public Map<String, Object> getLatestTelemetry(@PathVariable Long sessionId) {
-        List<SensorLog> logs = sensorLogRepository.findBySession_SessionIdOrderByRecordedAtAsc(sessionId);
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("totalPoints", logs.size());
+    @PostMapping("/{sessionId}/stop")
+    public SessionSummaryResponse stopSession(@PathVariable Long sessionId, AuthPrincipal me) {
+        return SessionSummaryResponse.from(sessionService.finishFromWeb(sessionId, me));
+    }
 
-        if (logs.isEmpty()) {
-            response.put("bpm", null);
-            response.put("rpm", null);
-            response.put("recordedAt", null);
-        } else {
-            SensorLog latest = logs.get(logs.size() - 1);
-            response.put("bpm", latest.getBpm());
-            response.put("rpm", latest.getRpm());
-            response.put("recordedAt", latest.getRecordedAt());
+    /** Riwayat sesi milik user yang login (terbaru dulu). */
+    @GetMapping("/history")
+    public List<SessionSummaryResponse> history(AuthPrincipal me,
+            @RequestParam(defaultValue = "50") int limit) {
+        if (!me.isUser()) {
+            return List.of();
         }
+        int size = Math.max(1, Math.min(limit, 200));
+        return sessionRepository
+                .findByUser_UserIdAndStatusNotOrderByStartTimeDesc(me.id(), SessionService.ACTIVE, PageRequest.of(0, size))
+                .stream().map(SessionSummaryResponse::from).toList();
+    }
+
+    @GetMapping("/{sessionId}/latest")
+    public Map<String, Object> getLatestTelemetry(@PathVariable Long sessionId, AuthPrincipal me) {
+        requireAccess(sessionId, me);
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("totalPoints", sensorLogRepository.countBySession_SessionId(sessionId));
+        sensorLogRepository.findFirstBySession_SessionIdOrderByRecordedAtDescLogIdDesc(sessionId)
+                .ifPresentOrElse(latest -> {
+                    response.put("bpm", latest.getBpm());
+                    response.put("rpm", latest.getRpm());
+                    response.put("recordedAt", latest.getRecordedAt());
+                }, () -> {
+                    response.put("bpm", null);
+                    response.put("rpm", null);
+                    response.put("recordedAt", null);
+                });
         return response;
+    }
+
+    @GetMapping("/{sessionId}/chart")
+    public ChartDataResponse chart(@PathVariable Long sessionId, AuthPrincipal me) {
+        requireAccess(sessionId, me);
+        return gameApiService.getChartData(sessionId);
+    }
+
+    /** Hanya pemilik sesi atau admin. */
+    private void requireAccess(Long sessionId, AuthPrincipal me) {
+        Long ownerId = sessionRepository.findById(sessionId)
+                .map(s -> s.getUser().getUserId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sesi tidak ditemukan"));
+        if (!me.isAdmin() && !ownerId.equals(me.id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Sesi ini bukan milik Anda");
+        }
     }
 }
