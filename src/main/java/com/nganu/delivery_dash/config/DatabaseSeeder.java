@@ -4,6 +4,7 @@ import com.nganu.delivery_dash.entity.Admin;
 import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.repository.AdminRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
+import com.nganu.delivery_dash.security.PasswordService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -19,6 +20,7 @@ public class DatabaseSeeder implements CommandLineRunner {
 
     private final AdminRepository adminRepository;
     private final UserRepository userRepository;
+    private final PasswordService passwordService;
 
     @Override
     public void run(String... args) {
@@ -34,7 +36,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         Admin defaultAdmin = Admin.builder()
                 .name("Administrator DeliveryDash")
                 .email("admin@deliverydash.com")
-                .password("admin123")
+                .password(passwordService.hash("admin123"))
                 .rfidUid("RFID-ADMIN-01")
                 .isActive(true)
                 .build();
@@ -51,7 +53,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         User riderWithRfid = User.builder()
                 .name("Mas Ogi")
                 .email("ogi@anu.com")
-                .password("ogi123")
+                .password(passwordService.hash("ogi123"))
                 .rfidUid("RFID-USER-01")
                 .birthDate(LocalDate.of(2004, 5, 15))
                 .gender("L")
@@ -64,7 +66,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         User riderManualOnly = User.builder()
                 .name("Siti Aminah")
                 .email("siti@deliverydash.com")
-                .password("user123")
+                .password(passwordService.hash("user123"))
                 .rfidUid(null) // Menguji akun tanpa kartu RFID
                 .birthDate(LocalDate.of(2003, 9, 20))
                 .gender("P")

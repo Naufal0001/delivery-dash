@@ -21,6 +21,10 @@ public class LoginResponse {
     private Double weightKg;
     private Double heightCm;
     private LocalDate birthDate;
+    private String gender;
+
+    // Token wajib dikirim sebagai "Authorization: Bearer <token>" ke endpoint dashboard
+    private String token;
 
     private String message;
 }

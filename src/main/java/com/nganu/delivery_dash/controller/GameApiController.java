@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/game")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*") // Mengizinkan akses untuk semua sumber (Unity/React)
 public class GameApiController {
 
     private final GameApiService gameApiService;

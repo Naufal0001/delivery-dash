@@ -7,57 +7,54 @@ import com.nganu.delivery_dash.entity.Admin;
 import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.repository.AdminRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
+import com.nganu.delivery_dash.security.PasswordService;
+import com.nganu.delivery_dash.security.TokenService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final String INVALID_CREDENTIALS = "Email atau password salah";
+
     private final AdminRepository adminRepository;
     private final UserRepository userRepository;
+    private final PasswordService passwordService;
+    private final TokenService tokenService;
 
     /**
      * Login Manual Satu Pintu (Email & Password) untuk Admin dan User.
      */
     public LoginResponse loginManual(ManualLoginRequest request) {
         String email = request.getEmail().trim().toLowerCase();
+        String password = request.getPassword();
 
         // 1. Cek di tabel Admins terlebih dahulu
         Optional<Admin> adminOpt = adminRepository.findByEmail(email);
         if (adminOpt.isPresent()) {
             Admin admin = adminOpt.get();
-            if (!verifyPassword(request.getPassword(), admin.getPassword())) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Email atau password salah");
+            if (!passwordService.matches(password, admin.getPassword())) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
             }
-            if (Boolean.FALSE.equals(admin.getIsActive())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Akun admin dinonaktifkan");
-            }
-
-            return LoginResponse.builder()
-                    .id(admin.getAdminId())
-                    .name(admin.getName())
-                    .email(admin.getEmail())
-                    .role("ADMIN")
-                    .message("Login Admin berhasil")
-                    .build();
+            ensureActive(admin.getIsActive(), "Akun admin dinonaktifkan");
+            upgradeLegacyPassword(admin, password);
+            return buildAdminLoginResponse(admin, "Login Admin berhasil");
         }
 
         // 2. Jika bukan Admin, cek di tabel Users
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Email atau password salah"));
-
-        if (!verifyPassword(request.getPassword(), user.getPassword())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Email atau password salah");
+        User user = userRepository.findByEmail(email).orElse(null);
+        if (user == null || !passwordService.matches(password, user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS);
         }
-        if (Boolean.FALSE.equals(user.getIsActive())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Akun pengguna tidak aktif");
-        }
-
+        ensureActive(user.getIsActive(), "Akun pengguna tidak aktif");
+        upgradeLegacyPassword(user, password);
         return buildUserLoginResponse(user, "Login berhasil");
     }
 
@@ -67,31 +64,51 @@ public class AuthService {
     public LoginResponse loginWithRfid(RfidAuthRequest request) {
         String uid = request.getRfidUid().trim();
 
-        // 1. Cek RFID milik Admin
         Optional<Admin> adminOpt = adminRepository.findByRfidUid(uid);
         if (adminOpt.isPresent()) {
             Admin admin = adminOpt.get();
-            if (Boolean.FALSE.equals(admin.getIsActive())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Akun admin dinonaktifkan");
-            }
-            return LoginResponse.builder()
-                    .id(admin.getAdminId())
-                    .name(admin.getName())
-                    .email(admin.getEmail())
-                    .role("ADMIN")
-                    .message("Login RFID Admin berhasil")
-                    .build();
+            ensureActive(admin.getIsActive(), "Akun admin dinonaktifkan");
+            return buildAdminLoginResponse(admin, "Login RFID Admin berhasil");
         }
 
-        // 2. Cek RFID milik User
         User user = userRepository.findByRfidUid(uid)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kartu RFID tidak terdaftar"));
-
-        if (Boolean.FALSE.equals(user.getIsActive())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Akun pengguna tidak aktif");
-        }
-
+        ensureActive(user.getIsActive(), "Akun pengguna tidak aktif");
         return buildUserLoginResponse(user, "Login RFID berhasil");
+    }
+
+    private static void ensureActive(Boolean isActive, String message) {
+        if (Boolean.FALSE.equals(isActive)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, message);
+        }
+    }
+
+    /** Password lama (plain-text) langsung diganti hash BCrypt setelah login berhasil. */
+    private void upgradeLegacyPassword(Admin admin, String rawPassword) {
+        if (!passwordService.isHashed(admin.getPassword())) {
+            admin.setPassword(passwordService.hash(rawPassword));
+            adminRepository.save(admin);
+            log.info("[auth] password admin {} di-upgrade ke BCrypt", admin.getAdminId());
+        }
+    }
+
+    private void upgradeLegacyPassword(User user, String rawPassword) {
+        if (!passwordService.isHashed(user.getPassword())) {
+            user.setPassword(passwordService.hash(rawPassword));
+            userRepository.save(user);
+            log.info("[auth] password user {} di-upgrade ke BCrypt", user.getUserId());
+        }
+    }
+
+    private LoginResponse buildAdminLoginResponse(Admin admin, String message) {
+        return LoginResponse.builder()
+                .id(admin.getAdminId())
+                .name(admin.getName())
+                .email(admin.getEmail())
+                .role("ADMIN")
+                .token(tokenService.issue(admin.getAdminId(), "ADMIN"))
+                .message(message)
+                .build();
     }
 
     private LoginResponse buildUserLoginResponse(User user, String message) {
@@ -103,14 +120,9 @@ public class AuthService {
                 .weightKg(user.getWeightKg())
                 .heightCm(user.getHeightCm())
                 .birthDate(user.getBirthDate())
+                .gender(user.getGender())
+                .token(tokenService.issue(user.getUserId(), "USER"))
                 .message(message)
                 .build();
-    }
-
-    private boolean verifyPassword(String rawPassword, String storedPassword) {
-        if (storedPassword == null)
-            return false;
-        // Mendukung plain-text saat fase development/seeder
-        return rawPassword.equals(storedPassword);
     }
 }
