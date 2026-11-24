@@ -1,1 +1,110 @@
-"# delivery-dash" 
+# DeliveryDash
+
+Aplikasi monitoring aktivitas bersepeda statis yang terintegrasi dengan sensor IoT (BPM & RPM via MQTT), game Unity, dan web dashboard (React + Spring Boot + MySQL).
+
+## Arsitektur Singkat
+
+```text
+Sensor Sepeda (ESP) ──(MQTT)──▶ Spring Boot (:8080) ◀──▶ MySQL (delivery_dash)
+                                      ▲
+                      ┌───────────────┴───────────────┐
+              REST API (/api/game/*)          REST API (/api/auth, /sessions, /users, /admin)
+                      │                               │
+                 Game Unity                   Web Dashboard React (:5173)
+```
+
+- **Backend**: Java 21, Spring Boot 4, Spring Data JPA, Eclipse Paho MQTT, BCrypt (`spring-security-crypto`), dan token HMAC-SHA256 stateless.
+- **Frontend**: React 19, TypeScript, Vite.
+
+## Cara Menjalankan
+
+### 1. Backend dengan MySQL
+Pastikan MySQL berjalan dan database `delivery_dash` tersedia (tabel dibuat/diperbarui otomatis oleh JPA).
+
+```powershell
+# Linux/macOS: ./mvnw spring-boot:run
+.\mvnw.cmd spring-boot:run
+```
+
+### 2. Backend tanpa MySQL (Mode Demo / Development)
+Menjalankan backend memakai database H2 in-memory dengan data seeder otomatis dan MQTT dimatikan (`profil test`). Data akan hilang saat aplikasi dihentikan.
+
+```powershell
+.\mvnw.cmd spring-boot:test-run
+```
+
+### 3. Frontend Web Dashboard
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Default akan berjalan di `http://localhost:5173` dan menghubungi `http://localhost:8080/api` (diatur di `frontend/.env`).
+
+### 4. Menjalankan Test
+Test berjalan memakai H2 in-memory sehingga tidak memerlukan server MySQL yang menyala.
+
+```powershell
+.\mvnw.cmd test
+```
+
+## Environment Variable
+
+| Variabel | Default Lokal | Keterangan |
+|---|---|---|
+| `DB_URL` | `jdbc:mysql://localhost:3306/delivery_dash?useSSL=false&serverTimezone=Asia/Jakarta` | JDBC URL database MySQL |
+| `DB_USERNAME` | `root` | Username database |
+| `DB_PASSWORD` | *(kosong)* | Password database |
+| `APP_AUTH_SECRET` | `dev-only-secret-ganti-lewat-env-APP_AUTH_SECRET` | Kunci penanda tangan token (minimal 32 karakter, **wajib diganti di produksi**) |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*,http://192.168.*.*:*` | Pola origin browser yang diizinkan (dipisah koma) |
+| `APP_TIMEZONE` | `Asia/Jakarta` | Zona waktu aplikasi & serialisasi JSON |
+| `SHOW_SQL` | `false` | Tampilkan query SQL Hibernate di log (`true`/`false`) |
+
+## Akun Bawaan (Seeder)
+
+Jika tabel `admins` atau `users` masih kosong saat startup, backend membuat akun contoh berikut (password di-hash BCrypt):
+
+| Role | Nama | Email | Password | RFID UID |
+|---|---|---|---|---|
+| `ADMIN` | Administrator DeliveryDash | `admin@deliverydash.com` | `admin123` | `RFID-ADMIN-01` |
+| `USER` | Mas Ogi | `ogi@anu.com` | `ogi123` | `RFID-USER-01` |
+| `USER` | Siti Aminah | `siti@deliverydash.com` | `user123` | *(tidak ada)* |
+
+## Daftar Endpoint API
+
+Endpoint terproteksi wajib menyertakan header:
+```text
+Authorization: Bearer <token>
+```
+
+### Tanpa Token (Publik / Perangkat & Game)
+- `POST /api/auth/login` — Login manual satu pintu (User/Admin) dengan email & password, mengembalikan token.
+- `POST /api/auth/rfid` — Login dashboard via RFID UID.
+- `POST /api/game/auth` — Autentikasi RFID dari Unity dan memulai/melanjutkan sesi aktif.
+- `POST /api/game/session/{id}/end` — Mengakhiri sesi dari Unity beserta ringkasan & `deliveries`.
+- `GET /api/game/session/{id}/chart` — Mengambil data grafik BPM & RPM sesi.
+- `GET /api/mqtt/status` — Status koneksi MQTT dan statistik payload terakhir.
+
+### Token USER (`/api/sessions/**`, `/api/users/**`)
+- `POST /api/sessions/start` — Memulai sesi baru atau melanjutkan sesi aktif milik user sendiri (`409 Conflict` jika sepeda dipakai user lain).
+- `GET /api/sessions/active` — Cek sesi aktif milik user yang login (untuk memulihkan sesi setelah refresh).
+- `GET /api/sessions/history?limit=50` — Riwayat sesi user yang sudah selesai/ditutup otomatis.
+- `POST /api/sessions/{id}/stop` — Mengakhiri sesi aktif dan menghitung statistik + estimasi kalori (Keytel/MET).
+- `GET /api/sessions/{id}/latest` — Data sensor BPM & RPM terbaru serta jumlah titik data sesi.
+- `GET /api/sessions/{id}/chart` — Data grafik BPM & RPM sesi milik user.
+- `GET /api/users/me` — Mengambil profil user yang login.
+- `PUT /api/users/me` — Memperbarui data profil (nama, tanggal lahir, gender, berat, tinggi).
+- `PUT /api/users/me/password` — Mengganti password akun.
+
+### Token ADMIN (`/api/admin/**`)
+- `GET /api/admin/overview` — Ringkasan total user, sesi, sesi aktif saat ini, dan status MQTT.
+- `GET /api/admin/users` — Daftar seluruh akun user.
+- `PUT /api/admin/users/{id}/active` — Mengaktifkan / menonaktifkan akun user (`{"isActive": true|false}`).
+- `GET /api/admin/sessions?limit=50` — Daftar seluruh sesi terbaru.
+- `POST /api/admin/sessions/{id}/stop` — Mengakhiri sesi aktif secara paksa.
+- `GET /api/admin/system-logs?limit=50` — Log kejadian sistem (putus MQTT, telemetri tidak valid, sesi ditinggalkan).
+
+## Catatan Penting
+- **Endpoint `/api/game/*` untuk Unity sengaja dibiarkan tanpa token** agar kompatibel dengan klien game yang ada saat ini.
+- **Migrasi password otomatis**: Password lama yang masih tersimpan sebagai plain-text di database tetap dapat dipakai untuk login satu kali, lalu otomatis di-upgrade ke hash BCrypt.
+- **Foto profil**: Disimpan lokal di browser (`localStorage`), sedangkan data profil utama dan riwayat sesi tersimpan penuh di database server.
