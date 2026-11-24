@@ -1,4 +1,5 @@
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+import type { ChartData, SessionSummary } from '../types'
+import { apiFetch } from './apiClient'
 
 export type LiveTelemetry = {
   totalPoints: number
@@ -7,39 +8,34 @@ export type LiveTelemetry = {
   recordedAt: string | null
 }
 
-export async function startWorkoutSessionApi(userId: number): Promise<{ sessionId: number; startTime: string }> {
-  const response = await fetch(`${BASE_URL}/sessions/start`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userId }),
-  })
-  const data = await response.json()
-  if (!response.ok) {
-    throw new Error(data.message || 'Gagal memulai sesi di server')
-  }
-  return data
+export type StartSessionResult = {
+  sessionId: number
+  status: string
+  startTime: string
+  resumed: boolean
 }
 
-export async function stopWorkoutSessionApi(
-  sessionId: number,
-  durationSec: number,
-): Promise<{ caloriesKcal: number; avgBpm: number; avgRpm: number }> {
-  const response = await fetch(`${BASE_URL}/sessions/${sessionId}/stop`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ durationSec }),
-  })
-  const data = await response.json()
-  if (!response.ok) {
-    throw new Error(data.message || 'Gagal mengakhiri sesi di server')
-  }
-  return data
+/** User diambil dari token di server, tidak perlu (dan tidak bisa) mengirim userId. */
+export function startWorkoutSessionApi(): Promise<StartSessionResult> {
+  return apiFetch<StartSessionResult>('/sessions/start', { method: 'POST' })
 }
 
-export async function fetchLatestTelemetryApi(sessionId: number): Promise<LiveTelemetry> {
-  const response = await fetch(`${BASE_URL}/sessions/${sessionId}/latest`)
-  if (!response.ok) {
-    throw new Error('Gagal mengambil data telemetri terbaru')
-  }
-  return response.json()
+export function stopWorkoutSessionApi(sessionId: number): Promise<SessionSummary> {
+  return apiFetch<SessionSummary>(`/sessions/${sessionId}/stop`, { method: 'POST' })
+}
+
+export function fetchActiveSessionApi(): Promise<{ active: boolean; session: SessionSummary | null }> {
+  return apiFetch('/sessions/active')
+}
+
+export function fetchHistoryApi(limit = 50): Promise<SessionSummary[]> {
+  return apiFetch<SessionSummary[]>(`/sessions/history?limit=${limit}`)
+}
+
+export function fetchLatestTelemetryApi(sessionId: number): Promise<LiveTelemetry> {
+  return apiFetch<LiveTelemetry>(`/sessions/${sessionId}/latest`)
+}
+
+export function fetchSessionChartApi(sessionId: number): Promise<ChartData> {
+  return apiFetch<ChartData>(`/sessions/${sessionId}/chart`)
 }

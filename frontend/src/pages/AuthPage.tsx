@@ -3,7 +3,13 @@ import { Icon } from '../components/Icon'
 import { loginManualApi, loginRfidApi, saveAuthUser } from '../services/authService'
 import type { AuthUser } from '../types'
 
-export function AuthPage({ onLogin }: { onLogin: (user: AuthUser) => void }) {
+export function AuthPage({
+  onLogin,
+  notice = '',
+}: {
+  onLogin: (user: AuthUser) => void
+  notice?: string
+}) {
   const [method, setMethod] = useState<'password' | 'rfid'>('password')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -89,6 +95,12 @@ export function AuthPage({ onLogin }: { onLogin: (user: AuthUser) => void }) {
             <h2 id="auth-title">Log in to DeliveryDash</h2>
             <p>Masuk menggunakan akun User atau Admin Anda.</p>
           </div>
+
+          {notice && (
+            <p className="auth-message auth-message--error" role="status">
+              {notice}
+            </p>
+          )}
 
           <div className="auth-tabs" role="tablist" aria-label="Login method">
             <button

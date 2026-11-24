@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
+import { changePasswordApi } from '../services/userService'
 import type { UserProfile } from '../types'
 
 export function ProfilePage({
@@ -7,11 +8,12 @@ export function ProfilePage({
   onSave,
 }: {
   profile: UserProfile
-  onSave: (profile: UserProfile) => void
+  onSave: (profile: UserProfile) => Promise<void>
 }) {
   const [draft, setDraft] = useState(profile)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const today = new Date().toISOString().slice(0, 10)
 
@@ -47,7 +49,7 @@ export function ProfilePage({
     reader.readAsDataURL(file)
   }
 
-  const save = () => {
+  const save = async () => {
     const weight = Number(draft.weight)
     const height = Number(draft.height)
 
@@ -66,15 +68,23 @@ export function ProfilePage({
       setMessage('')
       return
     }
-    if (!draft.email.trim()) {
-      setError('Email address is required.')
+    if (!draft.name.trim()) {
+      setError('Name is required.')
       setMessage('')
       return
     }
 
-    onSave({ ...draft, email: draft.email.trim(), accountType: 'USER' })
+    setSaving(true)
     setError('')
-    setMessage('Profile saved successfully.')
+    setMessage('')
+    try {
+      await onSave({ ...draft, accountType: 'USER' })
+      setMessage('Profile saved to server.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save profile.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -86,7 +96,7 @@ export function ProfilePage({
         <div>
           <p className="section-kicker">Personal details</p>
           <h2>My Profile</h2>
-          <p>Keep your rider information up to date for your local dashboard experience.</p>
+          <p>Data profil disimpan di server dan dipakai untuk menghitung kalori sesi Anda.</p>
         </div>
       </section>
 
@@ -142,13 +152,25 @@ export function ProfilePage({
 
           <label htmlFor="profile-email">Email address</label>
           <input
-            autoComplete="email"
+            aria-readonly="true"
+            className="profile-readonly"
             id="profile-email"
-            onChange={(event) => updateField('email', event.target.value)}
-            placeholder="Enter email address"
+            readOnly
+            title="Email dipakai untuk login dan tidak bisa diubah di sini"
             type="email"
             value={draft.email}
           />
+
+          <label htmlFor="profile-gender">Gender</label>
+          <select
+            id="profile-gender"
+            onChange={(event) => updateField('gender', event.target.value)}
+            value={draft.gender}
+          >
+            <option value="">Pilih gender</option>
+            <option value="L">Laki-laki</option>
+            <option value="P">Perempuan</option>
+          </select>
 
           <label htmlFor="profile-account-type">Account type</label>
           <input
@@ -210,11 +232,102 @@ export function ProfilePage({
           </p>
         )}
 
-        <button className="primary-button profile-save" onClick={save} type="button">
-          <Icon name="profile" size={18} />
-          <span>Save Profile</span>
+        <button className="primary-button profile-save" disabled={saving} onClick={save} type="button">
+          {saving ? <span className="button-spinner" /> : <Icon name="profile" size={18} />}
+          <span>{saving ? 'Saving…' : 'Save Profile'}</span>
         </button>
       </section>
+
+      <ChangePasswordCard />
     </div>
+  )
+}
+
+function ChangePasswordCard() {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const submit = async () => {
+    setMessage('')
+    if (next.length < 6) return setError('Password baru minimal 6 karakter.')
+    if (next !== confirm) return setError('Konfirmasi password tidak sama.')
+    setSaving(true)
+    setError('')
+    try {
+      await changePasswordApi(current, next)
+      setMessage('Password berhasil diganti.')
+      setCurrent('')
+      setNext('')
+      setConfirm('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengganti password.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="panel profile-card" aria-labelledby="password-title">
+      <div className="panel__header">
+        <div>
+          <p className="section-kicker">Security</p>
+          <h2 id="password-title">Change password</h2>
+        </div>
+      </div>
+      <div className="profile-form">
+        <label htmlFor="pw-current">Current password</label>
+        <input
+          autoComplete="current-password"
+          id="pw-current"
+          onChange={(e) => setCurrent(e.target.value)}
+          type="password"
+          value={current}
+        />
+        <div className="profile-form__row">
+          <div>
+            <label htmlFor="pw-new">New password</label>
+            <input
+              autoComplete="new-password"
+              id="pw-new"
+              onChange={(e) => setNext(e.target.value)}
+              type="password"
+              value={next}
+            />
+          </div>
+          <div>
+            <label htmlFor="pw-confirm">Confirm new password</label>
+            <input
+              autoComplete="new-password"
+              id="pw-confirm"
+              onChange={(e) => setConfirm(e.target.value)}
+              type="password"
+              value={confirm}
+            />
+          </div>
+        </div>
+      </div>
+      {error && (
+        <p className="profile-message profile-message--error" role="alert">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p className="profile-message profile-message--success" role="status">
+          {message}
+        </p>
+      )}
+      <button
+        className="primary-button profile-save"
+        disabled={saving || !current || !next}
+        onClick={submit}
+        type="button"
+      >
+        <span>{saving ? 'Saving…' : 'Update Password'}</span>
+      </button>
+    </section>
   )
 }

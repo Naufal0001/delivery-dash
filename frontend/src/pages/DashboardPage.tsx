@@ -4,74 +4,67 @@ import { RecentActivity } from '../components/RecentActivity'
 import { SessionCard } from '../components/SessionCard'
 import { StatCard } from '../components/StatCard'
 import { fetchLatestTelemetryApi, type LiveTelemetry } from '../services/sessionService'
-import type { IconName, UserProfile, WorkoutSession } from '../types'
-import { formatStopwatch } from '../utils/formatters'
+import type { IconName, SessionSummary, UserProfile } from '../types'
+import { formatStopwatch, rpmToKmh } from '../utils/formatters'
+
+const POLL_INTERVAL_MS = 2000
 
 export function DashboardPage({
   profile,
   latestSession,
   activeSessionId,
   workoutStartedAt,
-  workoutElapsedSeconds,
+  busy,
   onToggleWorkout,
 }: {
   profile: UserProfile
-  latestSession: WorkoutSession | null
+  latestSession: SessionSummary | null
   activeSessionId: number | null
   workoutStartedAt: number | null
-  workoutElapsedSeconds: number
+  busy: boolean
   onToggleWorkout: () => void
 }) {
-  const [elapsedSeconds, setElapsedSeconds] = useState(() =>
-    workoutStartedAt
-      ? workoutElapsedSeconds + Math.floor((Date.now() - workoutStartedAt) / 1000)
-      : workoutElapsedSeconds,
-  )
+  const sessionActive = workoutStartedAt !== null && activeSessionId !== null
+  const [now, setNow] = useState(() => Date.now())
   const [liveData, setLiveData] = useState<LiveTelemetry | null>(null)
-  const sessionActive = workoutStartedAt !== null
 
+  // Stopwatch: selalu dihitung dari startTime server, jadi tetap benar setelah refresh
   useEffect(() => {
-    if (!workoutStartedAt) {
-      setElapsedSeconds(workoutElapsedSeconds)
+    if (!sessionActive) return
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [sessionActive])
+
+  // Tarik data BPM & RPM terbaru setiap 2 detik saat sesi aktif
+  useEffect(() => {
+    if (!sessionActive || !activeSessionId) {
       setLiveData(null)
       return
     }
-
-    const updateElapsed = () =>
-      setElapsedSeconds(
-        Math.max(
-          0,
-          workoutElapsedSeconds + Math.floor((Date.now() - workoutStartedAt) / 1000),
-        ),
-      )
-    updateElapsed()
-    const timer = window.setInterval(updateElapsed, 1000)
-    return () => window.clearInterval(timer)
-  }, [workoutElapsedSeconds, workoutStartedAt])
-
-  // Tarik data BPM & RPM terbaru dari database setiap 2 detik saat sesi aktif
-  useEffect(() => {
-    if (!sessionActive || !activeSessionId) return
-
-    const pollTelemetry = async () => {
+    let cancelled = false
+    const poll = async () => {
       try {
         const data = await fetchLatestTelemetryApi(activeSessionId)
-        setLiveData(data)
+        if (!cancelled) setLiveData(data)
       } catch {
         // Abaikan error sementara saat polling
       }
     }
-
-    pollTelemetry()
-    const interval = window.setInterval(pollTelemetry, 2000)
-    return () => window.clearInterval(interval)
+    void poll()
+    const interval = window.setInterval(poll, POLL_INTERVAL_MS)
+    return () => {
+      cancelled = true
+      window.clearInterval(interval)
+    }
   }, [sessionActive, activeSessionId])
 
-  // Estimasi kecepatan km/h dari RPM sepeda (asumsi keliling roda ~2.1m)
-  const speedKmh =
-    liveData?.rpm !== null && liveData?.rpm !== undefined
-      ? (liveData.rpm * 0.126).toFixed(1)
-      : '--'
+  const elapsedSeconds = sessionActive
+    ? Math.max(0, Math.floor((now - (workoutStartedAt ?? now)) / 1000))
+    : (latestSession?.durationSec ?? 0)
+
+  const hasRpm = sessionActive && liveData?.rpm !== null && liveData?.rpm !== undefined
+  const hasBpm = sessionActive && liveData?.bpm !== null && liveData?.bpm !== undefined
 
   const statistics: Array<{
     label: string
@@ -89,39 +82,34 @@ export function DashboardPage({
     },
     {
       label: 'Speed',
-      value: sessionActive ? speedKmh : '--',
+      value: hasRpm ? rpmToKmh(liveData!.rpm!).toFixed(1) : '--',
       unit: 'km/h',
       icon: 'activity',
-      detail:
-        sessionActive && liveData?.rpm !== null && liveData?.rpm !== undefined
-          ? `${liveData.rpm} RPM live`
-          : 'Waiting for IoT data',
+      detail: hasRpm ? `${liveData!.rpm} RPM live` : 'Waiting for IoT data',
     },
     {
       label: 'Time',
       value: formatStopwatch(elapsedSeconds),
       unit: '',
       icon: 'time',
-      detail: sessionActive ? `Session #${activeSessionId ?? '-'}` : 'Starts with your workout',
+      detail: sessionActive
+        ? `Session #${activeSessionId}`
+        : latestSession
+          ? 'Last session duration'
+          : 'Starts with your workout',
     },
     {
       label: 'Heart Rate',
-      value:
-        sessionActive && liveData?.bpm !== null && liveData?.bpm !== undefined
-          ? String(liveData.bpm)
-          : '--',
+      value: hasBpm ? String(liveData!.bpm) : '--',
       unit: 'BPM',
       icon: 'heart',
-      detail:
-        sessionActive && liveData?.bpm !== null && liveData?.bpm !== undefined
-          ? 'Live from sensor'
-          : 'Waiting for IoT data',
+      detail: hasBpm ? 'Live from sensor' : 'Waiting for IoT data',
     },
     {
       label: 'Calories Burned',
       value:
-        latestSession?.estimatedCalories !== null && latestSession?.estimatedCalories !== undefined
-          ? String(latestSession.estimatedCalories)
+        latestSession?.caloriesKcal !== null && latestSession?.caloriesKcal !== undefined
+          ? String(latestSession.caloriesKcal)
           : '--',
       unit: 'kcal',
       icon: 'flame',
@@ -150,11 +138,12 @@ export function DashboardPage({
         </div>
         <button
           className={`workout-session-button ${sessionActive ? 'workout-session-button--stop' : ''}`}
+          disabled={busy}
           onClick={onToggleWorkout}
           type="button"
         >
-          <Icon name={sessionActive ? 'close' : 'bike'} size={19} />
-          <span>{sessionActive ? 'Stop Session' : 'Start Workout'}</span>
+          {busy ? <span className="button-spinner" /> : <Icon name={sessionActive ? 'close' : 'bike'} size={19} />}
+          <span>{busy ? 'Memproses…' : sessionActive ? 'Stop Session' : 'Start Workout'}</span>
         </button>
       </section>
 

@@ -1,55 +1,34 @@
-import type { UserProfile, WorkoutSession } from '../types'
+/**
+ * Penyimpanan lokal browser. Data utama (profil, riwayat sesi) sekarang di server;
+ * yang tersisa di sini hanya foto profil (belum ada penyimpanan file di backend).
+ */
+const photoKey = (email: string) => `deliverydash.photo.${email}`
 
-const SESSION_KEY = 'deliverydash.session'
-const profileKey = (email: string) => `deliverydash.profile.${email}`
-const sessionsKey = (email: string) => `deliverydash.sessions.${email}`
+/** Kunci lama yang sudah tidak dipakai: dibersihkan agar tidak membingungkan. */
+const LEGACY_KEYS = (email: string) => [
+  `deliverydash.profile.${email}`,
+  `deliverydash.sessions.${email}`,
+  'deliverydash.session',
+]
 
-export const createEmptyProfile = (email = ''): UserProfile => ({
-  name: '',
-  email,
-  accountType: 'USER',
-  photo: '',
-  birthDate: '',
-  weight: '',
-  height: '',
-})
-
-export function getStoredSession(): string | null {
-  return localStorage.getItem(SESSION_KEY)
-}
-
-export function setStoredSession(email: string): void {
-  localStorage.setItem(SESSION_KEY, email)
-}
-
-export function clearStoredSession(): void {
-  localStorage.removeItem(SESSION_KEY)
-}
-
-export function loadProfile(email: string): UserProfile {
+export function loadPhoto(email: string): string {
   try {
-    const saved = localStorage.getItem(profileKey(email))
-    return saved
-      ? { ...createEmptyProfile(email), ...JSON.parse(saved), accountType: 'user' }
-      : createEmptyProfile(email)
+    const legacy = localStorage.getItem(`deliverydash.profile.${email}`)
+    const migrated = legacy ? (JSON.parse(legacy).photo as string | undefined) : undefined
+    const photo = localStorage.getItem(photoKey(email)) ?? migrated ?? ''
+    if (migrated && !localStorage.getItem(photoKey(email))) savePhoto(email, migrated)
+    LEGACY_KEYS(email).forEach((key) => localStorage.removeItem(key))
+    return photo
   } catch {
-    return createEmptyProfile(email)
+    return ''
   }
 }
 
-export function saveProfileToStorage(email: string, profile: UserProfile): void {
-  localStorage.setItem(profileKey(email), JSON.stringify(profile))
-}
-
-export function loadSessions(email: string): WorkoutSession[] {
+export function savePhoto(email: string, photo: string): void {
   try {
-    const saved = localStorage.getItem(sessionsKey(email))
-    return saved ? JSON.parse(saved) : []
+    if (photo) localStorage.setItem(photoKey(email), photo)
+    else localStorage.removeItem(photoKey(email))
   } catch {
-    return []
+    // Kuota localStorage penuh: foto tidak tersimpan, tidak fatal
   }
-}
-
-export function saveSessionsToStorage(email: string, sessions: WorkoutSession[]): void {
-  localStorage.setItem(sessionsKey(email), JSON.stringify(sessions))
 }

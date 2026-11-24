@@ -1,22 +1,19 @@
-import type { WorkoutSession } from '../types'
-import { formatSessionDate, formatStopwatch } from '../utils/formatters'
+import type { SessionSummary } from '../types'
+import { formatNumber, formatSessionDate, formatStopwatch } from '../utils/formatters'
 import { Icon } from './Icon'
 
-export function RecentActivity({ session }: { session: WorkoutSession | null }) {
+export function RecentActivity({ session }: { session: SessionSummary | null }) {
   const fields = session
     ? [
         ['Start time', formatSessionDate(session.startTime)],
-        ['End time', formatSessionDate(session.endTime)],
-        ['Duration', formatStopwatch(session.durationSec)],
-        [
-          'Estimated calories burned',
-          session.estimatedCalories === null ? '--' : `${session.estimatedCalories} kcal`,
-        ],
+        ['Duration', formatStopwatch(session.durationSec ?? 0)],
+        ['Average heart rate', formatNumber(session.avgBpm, 'BPM')],
+        ['Estimated calories burned', formatNumber(session.caloriesKcal, 'kcal')],
       ]
     : [
         ['Start time', '--'],
-        ['End time', '--'],
         ['Duration', '--'],
+        ['Average heart rate', '--'],
         ['Estimated calories burned', '--'],
       ]
 

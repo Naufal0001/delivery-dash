@@ -1,52 +1,89 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { ActivityHistoryPage } from './pages/ActivityHistoryPage'
-import { AdminDashboardPlaceholder } from './pages/AdminDashboardPlaceholder'
+import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AuthPage } from './pages/AuthPage'
 import { CalorieCalculatorPage } from './pages/CalorieCalculatorPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { ProfilePage } from './pages/ProfilePage'
-import { clearAuthUser, getSavedAuthUser } from './services/authService'
-import { startWorkoutSessionApi, stopWorkoutSessionApi } from './services/sessionService'
+import { ApiError, UNAUTHORIZED_EVENT } from './services/apiClient'
+import { clearAuthUser, getSavedAuthUser, saveAuthUser } from './services/authService'
 import {
-  createEmptyProfile,
-  loadProfile,
-  loadSessions,
-  saveProfileToStorage,
-  saveSessionsToStorage,
-} from './services/storageService'
-import type { AuthUser, UserProfile, WorkoutSession } from './types'
+  fetchActiveSessionApi,
+  fetchHistoryApi,
+  startWorkoutSessionApi,
+  stopWorkoutSessionApi,
+} from './services/sessionService'
+import { loadPhoto, savePhoto } from './services/storageService'
+import { fetchProfileApi, updateProfileApi } from './services/userService'
+import type { AuthUser, ServerProfile, SessionSummary, UserProfile } from './types'
 
-function buildInitialProfile(user: AuthUser): UserProfile {
-  const local = loadProfile(user.email)
+type ActiveSession = { id: number; startedAt: number }
+
+const ACTIVE_CHECK_INTERVAL_MS = 15000
+
+function emptyProfile(user: AuthUser | null): UserProfile {
   return {
-    ...local,
-    name: local.name || user.name,
-    email: user.email,
-    accountType: user.role,
-    weight: local.weight || (user.weightKg ? String(user.weightKg) : ''),
-    height: local.height || (user.heightCm ? String(user.heightCm) : ''),
-    birthDate: local.birthDate || user.birthDate || '',
+    name: user?.name ?? '',
+    email: user?.email ?? '',
+    accountType: user?.role ?? 'USER',
+    photo: user ? loadPhoto(user.email) : '',
+    birthDate: user?.birthDate ?? '',
+    gender: user?.gender ?? '',
+    weight: user?.weightKg ? String(user.weightKg) : '',
+    height: user?.heightCm ? String(user.heightCm) : '',
   }
+}
+
+function profileFromServer(p: ServerProfile, photo: string): UserProfile {
+  return {
+    name: p.name,
+    email: p.email,
+    accountType: 'USER',
+    photo,
+    birthDate: p.birthDate ?? '',
+    gender: p.gender ?? '',
+    weight: p.weightKg ? String(p.weightKg) : '',
+    height: p.heightCm ? String(p.heightCm) : '',
+  }
+}
+
+function toActive(session: { sessionId: number; startTime: string }): ActiveSession {
+  const startedAt = new Date(session.startTime).getTime()
+  return { id: session.sessionId, startedAt: Number.isNaN(startedAt) ? Date.now() : startedAt }
 }
 
 export default function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(() => getSavedAuthUser())
   const [sidebarExpanded, setSidebarExpanded] = useState(false)
   const [activePage, setActivePage] = useState('Dashboard')
-  const [activeSessionId, setActiveSessionId] = useState<number | null>(null)
-  const [workoutStartedAt, setWorkoutStartedAt] = useState<number | null>(null)
-  const [workoutElapsedSeconds, setWorkoutElapsedSeconds] = useState(0)
-  const [profile, setProfile] = useState<UserProfile>(() => {
-    const saved = getSavedAuthUser()
-    return saved ? buildInitialProfile(saved) : createEmptyProfile()
-  })
-  const [sessions, setSessions] = useState<WorkoutSession[]>(() => {
-    const saved = getSavedAuthUser()
-    return saved ? loadSessions(saved.email) : []
-  })
+  const [profile, setProfile] = useState<UserProfile>(() => emptyProfile(getSavedAuthUser()))
+  const [sessions, setSessions] = useState<SessionSummary[]>([])
+  const [activeSession, setActiveSession] = useState<ActiveSession | null>(null)
+  const [workoutBusy, setWorkoutBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+
+  const handleLogout = useCallback(() => {
+    clearAuthUser()
+    setAuthUser(null)
+    setProfile(emptyProfile(null))
+    setActivePage('Dashboard')
+    setSidebarExpanded(false)
+    setActiveSession(null)
+    setSessions([])
+  }, [])
+
+  // Token kedaluwarsa / ditolak server -> kembali ke halaman login
+  useEffect(() => {
+    const onUnauthorized = () => {
+      handleLogout()
+      setNotice('Sesi login berakhir. Silakan login kembali.')
+    }
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+  }, [handleLogout])
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -56,84 +93,107 @@ export default function App() {
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [])
 
+  /** Ambil profil, riwayat, dan sesi aktif dari server (juga memulihkan sesi setelah refresh). */
+  const loadUserData = useCallback(async (user: AuthUser) => {
+    if (user.role !== 'USER') return
+    const [profileRes, historyRes, activeRes] = await Promise.allSettled([
+      fetchProfileApi(),
+      fetchHistoryApi(),
+      fetchActiveSessionApi(),
+    ])
+    if (profileRes.status === 'fulfilled') {
+      setProfile(profileFromServer(profileRes.value, loadPhoto(user.email)))
+    }
+    if (historyRes.status === 'fulfilled') setSessions(historyRes.value)
+    if (activeRes.status === 'fulfilled') {
+      const s = activeRes.value.session
+      setActiveSession(s ? toActive(s) : null)
+    }
+    const failed = [profileRes, historyRes, activeRes].find((r) => r.status === 'rejected')
+    if (failed && failed.status === 'rejected' && !(failed.reason instanceof ApiError && failed.reason.status === 401)) {
+      setNotice(failed.reason instanceof Error ? failed.reason.message : 'Gagal memuat data dari server')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (authUser) void loadUserData(authUser)
+  }, [authUser, loadUserData])
+
+  // Sesi bisa diakhiri dari tempat lain (Unity / admin) -> cek berkala agar dashboard tidak "menggantung"
+  useEffect(() => {
+    if (!authUser || !activeSession) return
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await fetchActiveSessionApi()
+        if (!res.session || res.session.sessionId !== activeSession.id) {
+          setNotice('Sesi Anda telah diakhiri dari perangkat lain.')
+          void loadUserData(authUser)
+        }
+      } catch {
+        // abaikan gangguan jaringan sesaat
+      }
+    }, ACTIVE_CHECK_INTERVAL_MS)
+    return () => window.clearInterval(timer)
+  }, [authUser, activeSession, loadUserData])
+
   const navigate = (page: string) => {
     setActivePage(page)
     setSidebarExpanded(false)
   }
 
   const handleLogin = (user: AuthUser) => {
+    setNotice('')
     setAuthUser(user)
-    setProfile(buildInitialProfile(user))
-    setSessions(loadSessions(user.email))
-    setActivePage('Dashboard')
-  }
-
-  const handleLogout = () => {
-    clearAuthUser()
-    setAuthUser(null)
-    setProfile(createEmptyProfile())
-    setActivePage('Dashboard')
-    setSidebarExpanded(false)
-    setActiveSessionId(null)
-    setWorkoutStartedAt(null)
-    setWorkoutElapsedSeconds(0)
+    setProfile(emptyProfile(user))
     setSessions([])
+    setActiveSession(null)
+    setActivePage('Dashboard')
   }
 
-  const saveProfile = (nextProfile: UserProfile) => {
+  const saveProfile = async (next: UserProfile): Promise<void> => {
     if (!authUser) return
-    saveProfileToStorage(authUser.email, nextProfile)
-    setProfile(nextProfile)
+    const saved = await updateProfileApi({
+      name: next.name.trim(),
+      birthDate: next.birthDate || null,
+      gender: next.gender || null,
+      weightKg: Number(next.weight),
+      heightCm: Number(next.height),
+    })
+    savePhoto(authUser.email, next.photo)
+    setProfile(profileFromServer(saved, next.photo))
+    const updatedUser = { ...authUser, name: saved.name, weightKg: saved.weightKg, heightCm: saved.heightCm }
+    saveAuthUser(updatedUser)
   }
 
   const toggleWorkout = async () => {
-    if (!authUser) return
-
-    if (workoutStartedAt) {
-      const durationSec =
-        workoutElapsedSeconds + Math.floor((Date.now() - workoutStartedAt) / 1000)
-
-      let estimatedCalories: number | null = null
-      if (activeSessionId) {
-        try {
-          const result = await stopWorkoutSessionApi(activeSessionId, durationSec)
-          estimatedCalories = result.caloriesKcal
-        } catch (err) {
-          console.error('Gagal menutup sesi di server:', err)
-        }
+    if (!authUser || workoutBusy) return
+    setWorkoutBusy(true)
+    setNotice('')
+    try {
+      if (activeSession) {
+        const finished = await stopWorkoutSessionApi(activeSession.id)
+        setSessions((current) => [finished, ...current.filter((s) => s.sessionId !== finished.sessionId)])
+        setActiveSession(null)
+      } else {
+        const res = await startWorkoutSessionApi()
+        setActiveSession(toActive(res))
+        if (res.resumed) setNotice('Melanjutkan sesi yang masih berjalan.')
       }
-
-      const completedSession: WorkoutSession = {
-        id: activeSessionId ? String(activeSessionId) : crypto.randomUUID(),
-        startTime: new Date(workoutStartedAt).toISOString(),
-        endTime: new Date().toISOString(),
-        durationSec,
-        estimatedCalories,
-      }
-      const nextSessions = [completedSession, ...sessions]
-      setSessions(nextSessions)
-      saveSessionsToStorage(authUser.email, nextSessions)
-      setWorkoutElapsedSeconds(durationSec)
-      setWorkoutStartedAt(null)
-      setActiveSessionId(null)
-    } else {
-      try {
-        const res = await startWorkoutSessionApi(authUser.id)
-        setActiveSessionId(res.sessionId)
-        setWorkoutElapsedSeconds(0)
-        setWorkoutStartedAt(Date.now())
-      } catch (err) {
-        alert(err instanceof Error ? err.message : 'Gagal terhubung ke server backend')
-      }
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Gagal terhubung ke server backend')
+      // 409 = status di server berbeda (mis. sudah diakhiri Unity) -> sinkronkan ulang
+      if (err instanceof ApiError && err.status === 409 && activeSession) void loadUserData(authUser)
+    } finally {
+      setWorkoutBusy(false)
     }
   }
 
   if (!authUser) {
-    return <AuthPage onLogin={handleLogin} />
+    return <AuthPage notice={notice} onLogin={handleLogin} />
   }
 
   if (authUser.role === 'ADMIN') {
-    return <AdminDashboardPlaceholder admin={authUser} onLogout={handleLogout} />
+    return <AdminDashboardPage admin={authUser} onLogout={handleLogout} />
   }
 
   return (
@@ -154,19 +214,27 @@ export default function App() {
           title={activePage}
         />
         <main>
+          {notice && (
+            <div className="app-notice" role="status">
+              <span>{notice}</span>
+              <button aria-label="Tutup pesan" onClick={() => setNotice('')} type="button">
+                ×
+              </button>
+            </div>
+          )}
           {activePage === 'Dashboard' ? (
             <DashboardPage
-              activeSessionId={activeSessionId}
+              activeSessionId={activeSession?.id ?? null}
+              busy={workoutBusy}
               latestSession={sessions[0] ?? null}
               onToggleWorkout={toggleWorkout}
               profile={profile}
-              workoutElapsedSeconds={workoutElapsedSeconds}
-              workoutStartedAt={workoutStartedAt}
+              workoutStartedAt={activeSession?.startedAt ?? null}
             />
           ) : activePage === 'Calorie Calculator' ? (
             <CalorieCalculatorPage profile={profile} />
           ) : activePage === 'Activity History' ? (
-            <ActivityHistoryPage sessions={sessions} />
+            <ActivityHistoryPage onRefresh={() => loadUserData(authUser)} sessions={sessions} />
           ) : activePage === 'My Profile' ? (
             <ProfilePage onSave={saveProfile} profile={profile} />
           ) : (
