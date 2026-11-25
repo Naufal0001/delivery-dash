@@ -1,5 +1,7 @@
 package com.nganu.delivery_dash.controller;
 
+import com.nganu.delivery_dash.dto.request.AdminUserCreateRequest;
+import com.nganu.delivery_dash.dto.request.AdminUserUpdateRequest;
 import com.nganu.delivery_dash.dto.response.SessionSummaryResponse;
 import com.nganu.delivery_dash.dto.response.UserProfileResponse;
 import com.nganu.delivery_dash.entity.SystemLog;
@@ -9,12 +11,15 @@ import com.nganu.delivery_dash.repository.SessionRepository;
 import com.nganu.delivery_dash.repository.SystemLogRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
 import com.nganu.delivery_dash.security.AuthPrincipal;
+import com.nganu.delivery_dash.service.AdminUserService;
 import com.nganu.delivery_dash.service.SessionService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +27,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -39,6 +45,7 @@ public class AdminController {
     private final SessionRepository sessionRepository;
     private final SystemLogRepository systemLogRepository;
     private final SessionService sessionService;
+    private final AdminUserService adminUserService;
     private final MqttTestListener mqttListener;
 
     @GetMapping("/overview")
@@ -57,6 +64,27 @@ public class AdminController {
     @GetMapping("/users")
     public List<UserProfileResponse> users() {
         return userRepository.findAll(Sort.by("name")).stream().map(UserProfileResponse::from).toList();
+    }
+
+    /** Tambah akun rider baru. */
+    @PostMapping("/users")
+    @ResponseStatus(HttpStatus.CREATED)
+    public UserProfileResponse createUser(@Valid @RequestBody AdminUserCreateRequest req) {
+        return adminUserService.create(req);
+    }
+
+    /** Ubah data akun rider. Password hanya diganti jika field password diisi. */
+    @PutMapping("/users/{userId}")
+    public UserProfileResponse updateUser(@PathVariable Long userId,
+            @Valid @RequestBody AdminUserUpdateRequest req) {
+        return adminUserService.update(userId, req);
+    }
+
+    /** Hapus akun rider. Ditolak (409) bila akun sudah punya riwayat sesi. */
+    @DeleteMapping("/users/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUser(@PathVariable Long userId) {
+        adminUserService.delete(userId);
     }
 
     /** Aktif/nonaktifkan akun user. Body: {"isActive": true|false} */

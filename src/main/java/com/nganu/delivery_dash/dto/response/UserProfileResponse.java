@@ -13,6 +13,7 @@ public class UserProfileResponse {
     private Long id;
     private String name;
     private String email;
+    private String rfidUid;
     private boolean hasRfid;
     private LocalDate birthDate;
     private String gender;
@@ -27,6 +28,7 @@ public class UserProfileResponse {
                 .id(u.getUserId())
                 .name(u.getName())
                 .email(u.getEmail())
+                .rfidUid(u.getRfidUid())
                 .hasRfid(u.getRfidUid() != null && !u.getRfidUid().isBlank())
                 .birthDate(u.getBirthDate())
                 .gender(u.getGender())
