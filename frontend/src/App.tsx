@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { ActivityHistoryPage } from './pages/ActivityHistoryPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AuthPage } from './pages/AuthPage'
 import { CalorieCalculatorPage } from './pages/CalorieCalculatorPage'
+import { ControlPage } from './pages/ControlPage'
+import { ControlRoomPage } from './pages/ControlRoomPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { PlaceholderPage } from './pages/PlaceholderPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ReportPage } from './pages/ReportPage'
+import { SensorMonitorPage } from './pages/SensorMonitorPage'
 import { ApiError, UNAUTHORIZED_EVENT } from './services/apiClient'
 import { clearAuthUser, getSavedAuthUser, saveAuthUser } from './services/authService'
+import { fetchIotOverviewApi } from './services/iotService'
 import {
   fetchActiveSessionApi,
   fetchHistoryApi,
@@ -55,27 +60,64 @@ function toActive(session: { sessionId: number; startTime: string }): ActiveSess
   return { id: session.sessionId, startedAt: Number.isNaN(startedAt) ? Date.now() : startedAt }
 }
 
-export default function App() {
+function resolvePageHeading(pathname: string, isAdmin: boolean): { title: string; eyebrow: string } {
+  switch (pathname) {
+    case '/dashboard':
+      return isAdmin
+        ? { title: 'IoT Control Room', eyebrow: 'Main Dashboard' }
+        : { title: 'Dashboard', eyebrow: 'Bicycle activity' }
+    case '/sensor/bpm':
+      return { title: 'Monitoring Sensor BPM', eyebrow: 'Sub-Dashboard Sensor' }
+    case '/sensor/rpm':
+      return { title: 'Monitoring Sensor RPM', eyebrow: 'Sub-Dashboard Sensor' }
+    case '/sensor/weight':
+      return { title: 'Monitoring Sensor Weight', eyebrow: 'Sub-Dashboard Sensor' }
+    case '/control':
+      return { title: 'Controlling Buzzer', eyebrow: 'Aktuator & Otomatisasi' }
+    case '/report':
+      return {
+        title: isAdmin ? 'Laporan & Pengolahan Data' : 'Laporan Data Pribadi',
+        eyebrow: 'Export, Import & PDF',
+      }
+    case '/admin':
+      return { title: 'Admin Panel', eyebrow: 'Administrator Workspace' }
+    case '/history':
+      return { title: 'Activity History', eyebrow: 'Completed Workouts' }
+    case '/calculator':
+      return { title: 'Calorie Calculator', eyebrow: 'Fitness Estimator' }
+    case '/profile':
+      return { title: 'My Profile', eyebrow: 'Account Settings' }
+    default:
+      return { title: 'IoT Control Room', eyebrow: 'DeliveryDash' }
+  }
+}
+
+function AppShell() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [authUser, setAuthUser] = useState<AuthUser | null>(() => getSavedAuthUser())
   const [sidebarExpanded, setSidebarExpanded] = useState(false)
-  const [activePage, setActivePage] = useState('Dashboard')
   const [profile, setProfile] = useState<UserProfile>(() => emptyProfile(getSavedAuthUser()))
   const [sessions, setSessions] = useState<SessionSummary[]>([])
   const [activeSession, setActiveSession] = useState<ActiveSession | null>(null)
   const [workoutBusy, setWorkoutBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [alertCount, setAlertCount] = useState(0)
+  const [mqttStatus, setMqttStatus] = useState<{ connected: boolean; enabled: boolean }>({
+    connected: false,
+    enabled: true,
+  })
 
   const handleLogout = useCallback(() => {
     clearAuthUser()
     setAuthUser(null)
     setProfile(emptyProfile(null))
-    setActivePage('Dashboard')
     setSidebarExpanded(false)
     setActiveSession(null)
     setSessions([])
+    setAlertCount(0)
   }, [])
 
-  // Token kedaluwarsa / ditolak server -> kembali ke halaman login
   useEffect(() => {
     const onUnauthorized = () => {
       handleLogout()
@@ -93,7 +135,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [])
 
-  /** Ambil profil, riwayat, dan sesi aktif dari server (juga memulihkan sesi setelah refresh). */
   const loadUserData = useCallback(async (user: AuthUser) => {
     if (user.role !== 'USER') return
     const [profileRes, historyRes, activeRes] = await Promise.allSettled([
@@ -116,10 +157,16 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (authUser) void loadUserData(authUser)
+    if (!authUser) return
+    void loadUserData(authUser)
+    fetchIotOverviewApi()
+      .then((ov) => {
+        setAlertCount(ov.alerts.length)
+        setMqttStatus({ connected: ov.mqtt.mqttConnected, enabled: ov.mqtt.enabled })
+      })
+      .catch(() => {})
   }, [authUser, loadUserData])
 
-  // Sesi bisa diakhiri dari tempat lain (Unity / admin) -> cek berkala agar dashboard tidak "menggantung"
   useEffect(() => {
     if (!authUser || !activeSession) return
     const timer = window.setInterval(async () => {
@@ -136,18 +183,13 @@ export default function App() {
     return () => window.clearInterval(timer)
   }, [authUser, activeSession, loadUserData])
 
-  const navigate = (page: string) => {
-    setActivePage(page)
-    setSidebarExpanded(false)
-  }
-
   const handleLogin = (user: AuthUser) => {
     setNotice('')
     setAuthUser(user)
     setProfile(emptyProfile(user))
     setSessions([])
     setActiveSession(null)
-    setActivePage('Dashboard')
+    navigate('/dashboard', { replace: true })
   }
 
   const saveProfile = async (next: UserProfile): Promise<void> => {
@@ -181,37 +223,45 @@ export default function App() {
       }
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Gagal terhubung ke server backend')
-      // 409 = status di server berbeda (mis. sudah diakhiri Unity) -> sinkronkan ulang
       if (err instanceof ApiError && err.status === 409 && activeSession) void loadUserData(authUser)
     } finally {
       setWorkoutBusy(false)
     }
   }
 
+  const handleMqttChange = useCallback((connected: boolean, enabled: boolean) => {
+    setMqttStatus({ connected, enabled })
+  }, [])
+
   if (!authUser) {
     return <AuthPage notice={notice} onLogin={handleLogin} />
   }
 
-  if (authUser.role === 'ADMIN') {
-    return <AdminDashboardPage admin={authUser} onLogout={handleLogout} />
-  }
+  const isAdmin = authUser.role === 'ADMIN'
+  const heading = resolvePageHeading(location.pathname, isAdmin)
 
   return (
     <div className="app-shell">
       <Sidebar
-        activePage={activePage}
         expanded={sidebarExpanded}
-        onNavigate={navigate}
+        mqttConnected={mqttStatus.connected}
+        mqttEnabled={mqttStatus.enabled}
         onToggle={() => setSidebarExpanded((value) => !value)}
+        role={authUser.role}
       />
       <div className="app-content">
         <TopBar
+          alertCount={alertCount}
           displayName={profile.name || authUser.name}
+          eyebrow={heading.eyebrow}
+          mqttConnected={mqttStatus.connected}
+          mqttEnabled={mqttStatus.enabled}
           onLogout={handleLogout}
           onMenu={() => setSidebarExpanded(true)}
-          onProfile={() => navigate('My Profile')}
+          onProfile={!isAdmin ? () => navigate('/profile') : undefined}
           profilePhoto={profile.photo}
-          title={activePage}
+          role={authUser.role}
+          title={heading.title}
         />
         <main>
           {notice && (
@@ -222,26 +272,84 @@ export default function App() {
               </button>
             </div>
           )}
-          {activePage === 'Dashboard' ? (
-            <DashboardPage
-              activeSessionId={activeSession?.id ?? null}
-              busy={workoutBusy}
-              latestSession={sessions[0] ?? null}
-              onToggleWorkout={toggleWorkout}
-              profile={profile}
-              workoutStartedAt={activeSession?.startedAt ?? null}
+          <Routes>
+            <Route
+              element={
+                isAdmin ? (
+                  <ControlRoomPage
+                    activeSessionId={activeSession?.id ?? null}
+                    onAlertsChange={setAlertCount}
+                    onMqttChange={handleMqttChange}
+                    onToggleWorkout={toggleWorkout}
+                    role={authUser.role}
+                    workoutBusy={workoutBusy}
+                    workoutStartedAt={activeSession?.startedAt ?? null}
+                  />
+                ) : (
+                  <DashboardPage
+                    activeSessionId={activeSession?.id ?? null}
+                    busy={workoutBusy}
+                    latestSession={sessions[0] ?? null}
+                    onToggleWorkout={toggleWorkout}
+                    profile={profile}
+                    workoutStartedAt={activeSession?.startedAt ?? null}
+                  />
+                )
+              }
+              path="/dashboard"
             />
-          ) : activePage === 'Calorie Calculator' ? (
-            <CalorieCalculatorPage profile={profile} />
-          ) : activePage === 'Activity History' ? (
-            <ActivityHistoryPage onRefresh={() => loadUserData(authUser)} sessions={sessions} />
-          ) : activePage === 'My Profile' ? (
-            <ProfilePage onSave={saveProfile} profile={profile} />
-          ) : (
-            <PlaceholderPage page={activePage} onBack={() => navigate('Dashboard')} />
-          )}
+            <Route element={<SensorMonitorPage role={authUser.role} sensorType="bpm" />} path="/sensor/bpm" />
+            <Route element={<SensorMonitorPage role={authUser.role} sensorType="rpm" />} path="/sensor/rpm" />
+            <Route element={<SensorMonitorPage role={authUser.role} sensorType="weight" />} path="/sensor/weight" />
+            <Route
+              element={isAdmin ? <ControlPage /> : <Navigate replace to="/dashboard" />}
+              path="/control"
+            />
+            <Route element={<ReportPage role={authUser.role} />} path="/report" />
+            <Route
+              element={
+                isAdmin ? (
+                  <AdminDashboardPage admin={authUser} embedded onLogout={handleLogout} />
+                ) : (
+                  <Navigate replace to="/dashboard" />
+                )
+              }
+              path="/admin"
+            />
+            <Route
+              element={
+                !isAdmin ? (
+                  <ActivityHistoryPage onRefresh={() => loadUserData(authUser)} sessions={sessions} />
+                ) : (
+                  <Navigate replace to="/admin" />
+                )
+              }
+              path="/history"
+            />
+            <Route element={<CalorieCalculatorPage profile={profile} />} path="/calculator" />
+            <Route
+              element={
+                !isAdmin ? (
+                  <ProfilePage onSave={saveProfile} profile={profile} />
+                ) : (
+                  <Navigate replace to="/dashboard" />
+                )
+              }
+              path="/profile"
+            />
+            <Route element={<Navigate replace to="/dashboard" />} path="/" />
+            <Route element={<Navigate replace to="/dashboard" />} path="*" />
+          </Routes>
         </main>
       </div>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppShell />
+    </BrowserRouter>
   )
 }
