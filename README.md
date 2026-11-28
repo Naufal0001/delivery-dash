@@ -103,10 +103,10 @@ Authorization: Bearer <token>
 
 ### Token USER (`/api/sessions/**`, `/api/users/**`)
 - `POST /api/sessions/start` — Memulai sesi baru atau melanjutkan sesi aktif milik user sendiri (`409 Conflict` jika sepeda dipakai user lain).
-- `GET /api/sessions/active` — Cek sesi aktif milik user yang login (untuk memulihkan sesi setelah refresh).
+- `GET /api/sessions/active` — Cek sesi aktif milik user yang login (rekap live BPM, RPM, dan Weight).
 - `GET /api/sessions/history?limit=50` — Riwayat sesi user yang sudah selesai/ditutup otomatis.
-- `POST /api/sessions/{id}/stop` — Mengakhiri sesi aktif dan menghitung statistik + estimasi kalori (Keytel/MET).
-- `GET /api/sessions/{id}/latest` — Data sensor BPM & RPM terbaru serta jumlah titik data sesi.
+- `POST /api/sessions/{id}/stop` — Mengakhiri sesi aktif dan menghitung statistik BPM/RPM/Weight + estimasi kalori (Keytel/MET).
+- `GET /api/sessions/{id}/latest` — Data sensor terbaru (BPM, RPM, Weight), estimasi kalori live, dan jumlah titik data sesi.
 - `GET /api/sessions/{id}/chart` — Data grafik BPM & RPM sesi milik user.
 - `GET /api/users/me` — Mengambil profil user yang login.
 - `PUT /api/users/me` — Memperbarui data profil (nama, tanggal lahir, gender, berat, tinggi).

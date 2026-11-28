@@ -87,7 +87,9 @@ public class IotMonitoringService {
         Session activeSessionEntity = me.isAdmin()
                 ? sessionRepository.findActiveWithUser().stream().findFirst().orElse(null)
                 : sessionService.findActiveForUser(me.id()).orElse(null);
-        SessionSummaryResponse activeSession = activeSessionEntity != null ? SessionSummaryResponse.from(activeSessionEntity) : null;
+        SessionSummaryResponse activeSession = activeSessionEntity != null
+                ? sessionService.buildLiveSummary(activeSessionEntity)
+                : null;
 
         int effectiveBpmThreshold = controlService.getEffectiveThreshold(
                 setting, activeSessionEntity != null ? activeSessionEntity.getUser() : null);

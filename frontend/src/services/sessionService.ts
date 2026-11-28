@@ -3,6 +3,7 @@ import { apiFetch } from './apiClient'
 
 export type LiveTelemetry = {
   totalPoints: number
+  caloriesKcal: number | null
   bpm: number | null
   rpm: number | null
   weightKg?: number | null

@@ -32,6 +32,8 @@ public class Session {
     private String status = "active"; // active, completed, aborted
 
     private Double weightKg;
+    private Double avgWeightKg;
+    private Double maxWeightKg;
 
     @Builder.Default
     private Integer durationSec = 0;

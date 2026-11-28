@@ -67,6 +67,9 @@ export function DashboardPage({
   const hasRpm = sessionActive && liveData?.rpm !== null && liveData?.rpm !== undefined
   const hasBpm = sessionActive && liveData?.bpm !== null && liveData?.bpm !== undefined
   const hasWeight = sessionActive && liveData?.weightKg !== null && liveData?.weightKg !== undefined
+  const liveCalories = sessionActive
+    ? liveData?.caloriesKcal ?? null
+    : latestSession?.caloriesKcal ?? null
 
   const statistics: Array<{
     label: string
@@ -113,13 +116,16 @@ export function DashboardPage({
     },
     {
       label: 'Calories Burned',
-      value:
-        latestSession?.caloriesKcal !== null && latestSession?.caloriesKcal !== undefined
-          ? String(latestSession.caloriesKcal)
-          : '--',
+      value: liveCalories !== null && liveCalories !== undefined ? formatNumber(liveCalories) : '--',
       unit: 'kcal',
       icon: 'flame',
-      detail: latestSession ? 'Last completed session' : 'No workout data',
+      detail: sessionActive
+        ? hasBpm || hasRpm
+          ? 'Live estimate from session data'
+          : 'Waiting for IoT data'
+        : latestSession
+          ? 'Last completed session'
+          : 'No workout data',
     },
   ]
 

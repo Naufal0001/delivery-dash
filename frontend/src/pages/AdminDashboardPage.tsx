@@ -312,6 +312,7 @@ export function AdminDashboardPage({
                     <th>Mulai</th>
                     <th>Durasi</th>
                     <th>BPM rata2</th>
+                    <th>Weight rata2</th>
                     <th>Kalori</th>
                     <th>Skor</th>
                     <th>Status</th>
@@ -320,7 +321,7 @@ export function AdminDashboardPage({
                 <tbody>
                   {sessions.length === 0 && (
                     <tr>
-                      <td colSpan={8}>Belum ada sesi.</td>
+                      <td colSpan={9}>Belum ada sesi.</td>
                     </tr>
                   )}
                   {sessions.map((s) => (
@@ -502,6 +503,7 @@ function SessionRow({
         <td>{formatSessionDate(s.startTime)}</td>
         <td>{s.status === 'active' ? '—' : formatStopwatch(s.durationSec ?? 0)}</td>
         <td>{formatNumber(s.avgBpm)}</td>
+        <td>{formatNumber(s.avgWeightKg ?? s.weightKg, 'kg')}</td>
         <td>{formatNumber(s.caloriesKcal, 'kcal')}</td>
         <td>{formatNumber(s.totalScore)}</td>
         <td>
@@ -510,7 +512,7 @@ function SessionRow({
       </tr>
       {open && (
         <tr className="admin-table__detail">
-          <td colSpan={8}>
+          <td colSpan={9}>
             <SessionChart sessionId={s.sessionId} />
           </td>
         </tr>

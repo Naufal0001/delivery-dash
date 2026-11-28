@@ -97,15 +97,28 @@ class ApiFlowIntegrationTest {
                 .andExpect(jsonPath("$.active").value(true))
                 .andExpect(jsonPath("$.session.sessionId").value(sessionId));
 
-        // Simulasi data MQTT dari sepeda
-        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":120,\"rpm\":60,\"link\":1}")).isEqualTo("saved");
-        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":130,\"rpm\":70,\"link\":1}")).isEqualTo("saved");
+        // Simulasi data MQTT dari sepeda (BPM, RPM, Weight)
+        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":120,\"rpm\":60,\"weight\":70,\"link\":1}")).isEqualTo("saved");
+        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":130,\"rpm\":70,\"weight\":72,\"link\":1}")).isEqualTo("saved");
         assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":999}")).startsWith("invalid");
+
+        // Sesi aktif sudah membawa rekap ketiga sensor
+        mvc.perform(get("/api/sessions/active").header("Authorization", bearer(ogi)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.session.avgBpm").value(125.0))
+                .andExpect(jsonPath("$.session.maxBpm").value(130))
+                .andExpect(jsonPath("$.session.avgRpm").value(65.0))
+                .andExpect(jsonPath("$.session.maxRpm").value(70.0))
+                .andExpect(jsonPath("$.session.avgWeightKg").value(71.0))
+                .andExpect(jsonPath("$.session.maxWeightKg").value(72.0));
 
         mvc.perform(get("/api/sessions/" + sessionId + "/latest").header("Authorization", bearer(ogi)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bpm").value(130))
-                .andExpect(jsonPath("$.totalPoints").value(2));
+                .andExpect(jsonPath("$.weightKg").value(72.0))
+                .andExpect(jsonPath("$.totalPoints").value(2))
+                .andExpect(jsonPath("$.caloriesKcal").isNumber());
 
         // User lain tidak boleh mengintip / menghentikan sesi orang lain
         mvc.perform(get("/api/sessions/" + sessionId + "/latest").header("Authorization", bearer(siti)))
@@ -131,7 +144,9 @@ class ApiFlowIntegrationTest {
         // Riwayat diambil dari database
         mvc.perform(get("/api/sessions/history").header("Authorization", bearer(ogi)))
                 .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].sessionId").value(sessionId));
+                .andExpect(jsonPath("$[0].sessionId").value(sessionId))
+                .andExpect(jsonPath("$[0].avgWeightKg").value(71.0))
+                .andExpect(jsonPath("$[0].maxWeightKg").value(72.0));
         mvc.perform(get("/api/sessions/" + sessionId + "/chart").header("Authorization", bearer(ogi)))
                 .andExpect(jsonPath("$.bpmData", hasSize(2)));
 

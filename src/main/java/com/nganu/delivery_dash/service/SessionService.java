@@ -1,6 +1,7 @@
 package com.nganu.delivery_dash.service;
 
 import com.nganu.delivery_dash.dto.request.SessionEndRequest;
+import com.nganu.delivery_dash.dto.response.SessionSummaryResponse;
 import com.nganu.delivery_dash.entity.DeliveryHistory;
 import com.nganu.delivery_dash.entity.Session;
 import com.nganu.delivery_dash.entity.User;
@@ -160,6 +161,34 @@ public class SessionService {
         return sessionRepository.save(session);
     }
 
+    // ------------------------------------------------------------------ RINGKASAN LIVE
+
+    /**
+     * Ringkasan sesi dengan statistik sensor dihitung pada saat ini (tanpa mengubah entity).
+     * Dipakai agar sesi aktif sudah menampilkan rekap BPM, RPM, dan Weight sebelum dihentikan.
+     */
+    public SessionSummaryResponse buildLiveSummary(Session s) {
+        SensorStats st = sensorLogRepository.statsForSession(s.getSessionId());
+        int durationSec = secondsBetween(s.getStartTime(), LocalDateTime.now());
+        Double avgBpm = st == null || st.getAvgBpm() == null ? null : round1(st.getAvgBpm());
+        Double avgRpm = st == null || st.getAvgRpm() == null ? null : round1(st.getAvgRpm());
+        Double avgWeight = st == null || st.getAvgWeightKg() == null ? null : round1(st.getAvgWeightKg());
+        Double maxWeight = st == null || st.getMaxWeightKg() == null ? null : round1(st.getMaxWeightKg());
+        double distanceM = round1((avgRpm == null ? 0 : avgRpm) * wheelCircumferenceM * durationSec / 60.0);
+
+        SessionSummaryResponse summary = SessionSummaryResponse.from(s);
+        summary.setDurationSec(durationSec);
+        summary.setDistanceM(distanceM);
+        summary.setAvgBpm(avgBpm);
+        summary.setMaxBpm(st == null ? null : st.getMaxBpm());
+        summary.setAvgRpm(avgRpm);
+        summary.setMaxRpm(st == null ? null : st.getMaxRpm());
+        summary.setAvgWeightKg(avgWeight);
+        summary.setMaxWeightKg(maxWeight);
+        summary.setCaloriesKcal(calorieService.estimate(s.getUser(), s.getWeightKg(), avgBpm, avgRpm, durationSec));
+        return summary;
+    }
+
     // ------------------------------------------------------------------ helper
 
     private Session lockActive(Long sessionId) {
@@ -181,12 +210,16 @@ public class SessionService {
         SensorStats st = sensorLogRepository.statsForSession(s.getSessionId());
         Double avgBpm = st == null || st.getAvgBpm() == null ? null : round1(st.getAvgBpm());
         Double avgRpm = st == null || st.getAvgRpm() == null ? null : round1(st.getAvgRpm());
+        Double avgWeight = st == null || st.getAvgWeightKg() == null ? null : round1(st.getAvgWeightKg());
+        Double maxWeight = st == null || st.getMaxWeightKg() == null ? null : round1(st.getMaxWeightKg());
 
         s.setDurationSec(durationSec);
         if (overwrite || s.getAvgBpm() == null) s.setAvgBpm(avgBpm);
         if (overwrite || s.getMaxBpm() == null) s.setMaxBpm(st == null ? null : st.getMaxBpm());
         if (overwrite || s.getAvgRpm() == null) s.setAvgRpm(avgRpm);
         if (overwrite || s.getMaxRpm() == null) s.setMaxRpm(st == null ? null : st.getMaxRpm());
+        if (overwrite || s.getAvgWeightKg() == null) s.setAvgWeightKg(avgWeight);
+        if (overwrite || s.getMaxWeightKg() == null) s.setMaxWeightKg(maxWeight);
         if (overwrite || s.getDistanceM() == null || s.getDistanceM() == 0) {
             double rpm = s.getAvgRpm() == null ? 0 : s.getAvgRpm();
             s.setDistanceM(round1(rpm * wheelCircumferenceM * durationSec / 60.0));

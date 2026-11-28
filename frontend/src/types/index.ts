@@ -100,10 +100,13 @@ export type SessionSummary = {
   endTime: string | null
   durationSec: number | null
   distanceM: number | null
+  weightKg: number | null
   avgBpm: number | null
   maxBpm: number | null
   avgRpm: number | null
   maxRpm: number | null
+  avgWeightKg: number | null
+  maxWeightKg: number | null
   caloriesKcal: number | null
   totalScore: number | null
 }

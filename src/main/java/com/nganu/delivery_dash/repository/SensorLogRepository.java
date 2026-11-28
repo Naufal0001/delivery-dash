@@ -19,6 +19,8 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
         Integer getMaxBpm();
         Double getAvgRpm();
         Double getMaxRpm();
+        Double getAvgWeightKg();
+        Double getMaxWeightKg();
         Long getPoints();
     }
 
@@ -32,7 +34,9 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
 
     @Query("""
             select avg(l.bpm) as avgBpm, max(l.bpm) as maxBpm,
-                   avg(l.rpm) as avgRpm, max(l.rpm) as maxRpm, count(l) as points
+                   avg(l.rpm) as avgRpm, max(l.rpm) as maxRpm,
+                   avg(l.weightKg) as avgWeightKg, max(l.weightKg) as maxWeightKg,
+                   count(l) as points
             from SensorLog l where l.session.sessionId = :sessionId
             """)
     SensorStats statsForSession(@Param("sessionId") Long sessionId);
