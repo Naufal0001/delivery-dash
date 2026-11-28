@@ -24,7 +24,15 @@ import {
 const REFRESH_INTERVAL_MS = 5000
 type Tab = 'sessions' | 'users' | 'logs'
 
-export function AdminDashboardPage({ admin, onLogout }: { admin: AuthUser; onLogout: () => void }) {
+export function AdminDashboardPage({
+  admin,
+  onLogout,
+  embedded = false,
+}: {
+  admin: AuthUser
+  onLogout: () => void
+  embedded?: boolean
+}) {
   const [overview, setOverview] = useState<AdminOverview | null>(null)
   const [sessions, setSessions] = useState<SessionSummary[]>([])
   const [users, setUsers] = useState<ServerProfile[]>([])
@@ -174,27 +182,29 @@ export function AdminDashboardPage({ admin, onLogout }: { admin: AuthUser; onLog
   const active = overview?.activeSession ?? null
 
   return (
-    <div className="app-content admin-shell">
-      <header className="topbar">
-        <div className="topbar__leading">
-          <span className="brand-mark">
-            <Icon name="bike" size={22} />
-          </span>
-          <div>
-            <p className="topbar__eyebrow">Administrator Workspace</p>
-            <h1>Admin Panel</h1>
+    <div className={embedded ? 'cr-page' : 'app-content admin-shell'}>
+      {!embedded && (
+        <header className="topbar">
+          <div className="topbar__leading">
+            <span className="brand-mark">
+              <Icon name="bike" size={22} />
+            </span>
+            <div>
+              <p className="topbar__eyebrow">Administrator Workspace</p>
+              <h1>Admin Panel</h1>
+            </div>
           </div>
-        </div>
-        <div className="topbar__actions">
-          <span className="subtle-chip">{admin.name}</span>
-          <button className="logout-button" onClick={onLogout} type="button">
-            <Icon name="logout" size={18} />
-            <span>Logout</span>
-          </button>
-        </div>
-      </header>
+          <div className="topbar__actions">
+            <span className="subtle-chip">{admin.name}</span>
+            <button className="logout-button" onClick={onLogout} type="button">
+              <Icon name="logout" size={18} />
+              <span>Logout</span>
+            </button>
+          </div>
+        </header>
+      )}
 
-      <main className="admin-main">
+      <main className={embedded ? '' : 'admin-main'}>
         {error && (
           <div className="app-notice" role="alert">
             <span>{error}</span>

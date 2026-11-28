@@ -1,24 +1,69 @@
-import type { NavigationItem } from '../types'
+import { NavLink } from 'react-router-dom'
+import type { NavigationItem, UserRole } from '../types'
 import { Icon, IconButton } from './Icon'
 
-export const NAVIGATION_ITEMS: NavigationItem[] = [
-  { label: 'Dashboard', icon: 'dashboard' },
-  { label: 'Activity History', icon: 'history' },
-  { label: 'Calorie Calculator', icon: 'calculator' },
-  { label: 'My Profile', icon: 'profile' },
-]
+type NavGroup = {
+  heading: string
+  items: NavigationItem[]
+}
 
 export function Sidebar({
   expanded,
-  activePage,
+  role,
+  mqttConnected,
+  mqttEnabled,
   onToggle,
-  onNavigate,
 }: {
   expanded: boolean
-  activePage: string
+  role: UserRole
+  mqttConnected?: boolean
+  mqttEnabled?: boolean
   onToggle: () => void
-  onNavigate: (label: string) => void
 }) {
+  const groups: NavGroup[] = [
+    {
+      heading: role === 'ADMIN' ? 'Control Room' : 'Dashboard',
+      items: [
+        {
+          label: role === 'ADMIN' ? 'Control Room' : 'Dashboard',
+          path: '/dashboard',
+          icon: 'dashboard',
+        },
+      ],
+    },
+    {
+      heading: 'Monitoring Sensor',
+      items: [
+        { label: 'Sensor BPM', path: '/sensor/bpm', icon: 'heart' },
+        { label: 'Sensor RPM', path: '/sensor/rpm', icon: 'activity' },
+        { label: 'Sensor Weight', path: '/sensor/weight', icon: 'weight' },
+      ],
+    },
+    {
+      heading: 'Operasi & Data',
+      items: [
+        ...(role === 'ADMIN' ? [{ label: 'Controlling Buzzer', path: '/control', icon: 'control' as const }] : []),
+        { label: role === 'ADMIN' ? 'Laporan & Import' : 'Laporan Saya', path: '/report', icon: 'report' },
+      ],
+    },
+    {
+      heading: 'DeliveryDash',
+      items:
+        role === 'ADMIN'
+          ? [
+              { label: 'Admin Panel', path: '/admin', icon: 'shield' },
+              { label: 'Calorie Calculator', path: '/calculator', icon: 'calculator' },
+            ]
+          : [
+              { label: 'Activity History', path: '/history', icon: 'history' },
+              { label: 'Calorie Calculator', path: '/calculator', icon: 'calculator' },
+              { label: 'My Profile', path: '/profile', icon: 'profile' },
+            ],
+    },
+  ]
+
+  const statusText = mqttEnabled === false ? 'Demo Mode' : mqttConnected ? 'MQTT Online' : 'MQTT Standby'
+
   return (
     <>
       {expanded && (
@@ -36,7 +81,7 @@ export function Sidebar({
           </span>
           <span className="brand-copy">
             <strong>DeliveryDash</strong>
-            <small>Activity monitor</small>
+            <small>IoT Control Room</small>
           </span>
           {expanded && (
             <IconButton
@@ -49,29 +94,32 @@ export function Sidebar({
         </div>
 
         <nav className="sidebar__nav">
-          {NAVIGATION_ITEMS.map((item) => {
-            const isActive = activePage === item.label
-            return (
-              <button
-                aria-current={isActive ? 'page' : undefined}
-                className={`nav-item ${isActive ? 'nav-item--active' : ''}`}
-                key={item.label}
-                onClick={() => onNavigate(item.label)}
-                title={!expanded ? item.label : undefined}
-                type="button"
-              >
-                <span className="nav-item__icon">
-                  <Icon name={item.icon} />
-                </span>
-                <span className="nav-item__label">{item.label}</span>
-              </button>
-            )
-          })}
+          {groups.map((group) => (
+            <div className="sidebar__group" key={group.heading}>
+              <span className="sidebar__group-label">{group.heading}</span>
+              {group.items.map((item) => (
+                <NavLink
+                  className={({ isActive }) => `nav-item ${isActive ? 'nav-item--active' : ''}`}
+                  key={item.path}
+                  onClick={() => {
+                    if (expanded) onToggle()
+                  }}
+                  title={!expanded ? item.label : undefined}
+                  to={item.path}
+                >
+                  <span className="nav-item__icon">
+                    <Icon name={item.icon} />
+                  </span>
+                  <span className="nav-item__label">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
         </nav>
 
         <div className="sidebar__footer">
-          <div className="connection-dot" />
-          <span className="sidebar__footer-copy">System ready</span>
+          <div className={`connection-dot ${mqttConnected ? 'connection-dot--online' : ''}`} />
+          <span className="sidebar__footer-copy">{statusText}</span>
         </div>
       </aside>
     </>

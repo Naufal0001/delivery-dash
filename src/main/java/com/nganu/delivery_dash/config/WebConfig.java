@@ -33,7 +33,7 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         // Endpoint web dashboard wajib token. /api/auth, /api/game (Unity) & /api/mqtt tetap terbuka.
         registry.addInterceptor(authInterceptor)
-                .addPathPatterns("/api/sessions/**", "/api/users/**", "/api/admin/**");
+                .addPathPatterns("/api/sessions/**", "/api/users/**", "/api/admin/**", "/api/iot/**");
     }
 
     @Override

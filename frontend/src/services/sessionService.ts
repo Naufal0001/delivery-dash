@@ -5,6 +5,7 @@ export type LiveTelemetry = {
   totalPoints: number
   bpm: number | null
   rpm: number | null
+  weightKg?: number | null
   recordedAt: string | null
 }
 

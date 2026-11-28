@@ -22,6 +22,7 @@ public class TelemetryService {
 
     private final SessionRepository sessionRepository;
     private final SensorLogRepository sensorLogRepository;
+    private final ControlService controlService;
     private final JsonParser jsonParser = JsonParserFactory.getJsonParser();
 
     @Transactional
@@ -40,6 +41,18 @@ public class TelemetryService {
             double rpm = m.containsKey("rpm") && m.get("rpm") != null
                     ? doubleField(m, "rpm", -1.0, 1000.0)
                     : 0.0;
+            Double weightKg = null;
+            if (m.containsKey("weight") && m.get("weight") != null) {
+                weightKg = doubleField(m, "weight", 0.0, 250.0);
+            } else if (m.containsKey("weightKg") && m.get("weightKg") != null) {
+                weightKg = doubleField(m, "weightKg", 0.0, 250.0);
+            }
+
+            String deviceId = "ESP32-BIKE-01";
+            if (m.get("deviceId") instanceof String rawDev && !rawDev.isBlank()) {
+                String trimmed = rawDev.trim();
+                deviceId = trimmed.length() <= 50 ? trimmed : trimmed.substring(0, 50);
+            }
 
             // Link opsional: jika tidak dikirim, dianggap terhubung (true)
             boolean link = !m.containsKey("link") || m.get("link") == null || intField(m, "link", 0, 1) == 1;
@@ -51,17 +64,26 @@ public class TelemetryService {
             }
 
             boolean valid = link && bpm > 0;
+            Session activeSession = active.get();
 
             SensorLog savedLog = sensorLogRepository.save(SensorLog.builder()
-                    .session(active.get())
+                    .session(activeSession)
+                    .user(activeSession.getUser())
+                    .deviceId(deviceId)
+                    .dataSource("LIVE")
                     .bpm(valid ? bpm : null)
                     .rpm(rpm < 0 ? null : rpm)
+                    .weightKg(weightKg != null && weightKg > 0 ? weightKg : null)
                     .recordedAt(LocalDateTime.now())
                     .isValid(valid)
                     .build());
 
-            log.info("[telemetry] tersimpan ke DB -> logId={}, sessionId={}, bpm={}, rpm={}",
-                    savedLog.getLogId(), active.get().getSessionId(), savedLog.getBpm(), savedLog.getRpm());
+            if (valid) {
+                controlService.evaluateTelemetry(savedLog.getBpm(), savedLog.getWeightKg(), activeSession.getUser());
+            }
+
+            log.info("[telemetry] tersimpan ke DB -> logId={}, sessionId={}, bpm={}, rpm={}, weight={}",
+                    savedLog.getLogId(), activeSession.getSessionId(), savedLog.getBpm(), savedLog.getRpm(), savedLog.getWeightKg());
 
             return "saved";
         } catch (IllegalArgumentException e) {

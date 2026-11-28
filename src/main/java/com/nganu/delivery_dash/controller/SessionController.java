@@ -101,10 +101,12 @@ public class SessionController {
                 .ifPresentOrElse(latest -> {
                     response.put("bpm", latest.getBpm());
                     response.put("rpm", latest.getRpm());
+                    response.put("weightKg", latest.getWeightKg());
                     response.put("recordedAt", latest.getRecordedAt());
                 }, () -> {
                     response.put("bpm", null);
                     response.put("rpm", null);
+                    response.put("weightKg", null);
                     response.put("recordedAt", null);
                 });
         return response;

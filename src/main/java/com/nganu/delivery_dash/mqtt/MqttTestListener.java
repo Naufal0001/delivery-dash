@@ -19,6 +19,7 @@ import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.json.JsonParser;
 import org.springframework.boot.json.JsonParserFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -59,6 +60,14 @@ public class MqttTestListener implements MqttCallbackExtended {
     private final SystemLogService systemLogService;
     private final RfidScanService rfidScanService;
     private final JsonParser jsonParser = JsonParserFactory.getJsonParser();
+    @Value("${mqtt.topic.control:itenas/d11/deliverydash/control}")
+    private String topicControl;
+    @Value("${mqtt.topic.control-ack:itenas/d11/deliverydash/control/ack}")
+    private String topicControlAck;
+
+    private final TelemetryService telemetryService;
+    private final SystemLogService systemLogService;
+    private final ApplicationEventPublisher eventPublisher;
     private final ExecutorService dbWorker = Executors.newSingleThreadExecutor();
     private final AtomicLong savedCount = new AtomicLong();
     private final AtomicLong rfidScanCount = new AtomicLong();
@@ -78,6 +87,8 @@ public class MqttTestListener implements MqttCallbackExtended {
     public void start() {
         topicData = topicData.trim();
         topicStatus = topicStatus.trim();
+        topicControl = topicControl.trim();
+        topicControlAck = topicControlAck.trim();
         broker = broker.trim();
         topicRfid = topicRfid == null ? "" : topicRfid.trim();
         rfidField = (rfidField == null || rfidField.isBlank()) ? "rfidUid" : rfidField.trim();
@@ -159,6 +170,8 @@ public class MqttTestListener implements MqttCallbackExtended {
 
         log.info("[mqtt] connected to {} (reconnect={}) | subscribing to {}",
                 serverURI, reconnect, String.join(", ", topics));
+        log.info("[mqtt] connected to {} (reconnect={}) | subscribing to data='{}', status='{}', ack='{}'",
+                serverURI, reconnect, topicData, topicStatus, topicControlAck);
         if (reconnect) {
             dbWorker.submit(() -> systemLogService.record(SystemLogService.MQTT_CONNECTED, "Tersambung kembali ke " + serverURI));
         }
@@ -174,6 +187,21 @@ public class MqttTestListener implements MqttCallbackExtended {
                     log.error("[mqtt] subscribe failed: {}", exception.getMessage());
                 }
             });
+            client.subscribe(
+                    new String[] { topicData, topicStatus, topicControlAck },
+                    new int[] { 0, 1, 1 },
+                    null,
+                    new IMqttActionListener() {
+                        @Override
+                        public void onSuccess(IMqttToken asyncActionToken) {
+                            log.info("[mqtt] subscribed OK -> '{}', '{}' & '{}'", topicData, topicStatus, topicControlAck);
+                        }
+
+                        @Override
+                        public void onFailure(IMqttToken asyncActionToken, Throwable exception) {
+                            log.error("[mqtt] subscribe failed: {}", exception.getMessage());
+                        }
+                    });
         } catch (MqttException e) {
             log.error("[mqtt] subscribe exception: {}", e.getMessage());
         }
@@ -203,6 +231,12 @@ public class MqttTestListener implements MqttCallbackExtended {
         String safeText = sanitizePayload(text, map);
 
         lastPayload = safeText;
+        if (topicControlAck.equals(topic)) {
+            log.info("[mqtt] control ack = {}", text);
+            dbWorker.submit(() -> eventPublisher.publishEvent(new MqttControlAckEvent(text)));
+            return;
+        }
+        lastPayload = text;
         lastMessageAt = Instant.now();
         long n = messageCount.incrementAndGet();
         log.debug("[mqtt] #{} topic='{}' payload={}", n, topic, safeText);
@@ -322,6 +356,26 @@ public class MqttTestListener implements MqttCallbackExtended {
         String normalized = RfidScanService.normalize(raw);
         String masked = RfidScanService.mask(normalized != null ? normalized : raw.trim().toUpperCase(Locale.ROOT));
         return text.replace("\"" + raw + "\"", "\"" + masked + "\"");
+    /** Mengirim perintah kontrol aktuator (mis. buzzer) ke broker MQTT. */
+    public boolean publishControl(String jsonPayload) {
+        if (!enabled || client == null || !client.isConnected()) {
+            log.warn("[mqtt] gagal publish kontrol (MQTT offline/nonaktif): {}", jsonPayload);
+            return false;
+        }
+        try {
+            MqttMessage msg = new MqttMessage(jsonPayload.getBytes(StandardCharsets.UTF_8));
+            msg.setQos(1);
+            client.publish(topicControl, msg);
+            log.info("[mqtt] published control -> '{}' : {}", topicControl, jsonPayload);
+            return true;
+        } catch (MqttException e) {
+            log.error("[mqtt] publish control failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean isMqttConnected() {
+        return enabled && client != null && client.isConnected();
     }
 
     public Map<String, Object> snapshot() {
@@ -332,6 +386,8 @@ public class MqttTestListener implements MqttCallbackExtended {
         m.put("subscribedDataTopic", topicData);
         m.put("subscribedStatusTopic", topicStatus);
         m.put("subscribedRfidTopic", topicRfid.isEmpty() ? null : topicRfid);
+        m.put("controlTopic", topicControl);
+        m.put("controlAckTopic", topicControlAck);
         m.put("masterStatus", masterStatus);
         m.put("messageCount", messageCount.get());
         m.put("lastMessageAt", lastMessageAt == null ? null : lastMessageAt.toString());

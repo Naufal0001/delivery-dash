@@ -32,7 +32,13 @@ public class AuthInterceptor implements HandlerInterceptor {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Sesi login tidak valid atau kedaluwarsa. Silakan login ulang."));
 
-        if (request.getRequestURI().startsWith("/api/admin/") && !principal.isAdmin()) {
+        String uri = request.getRequestURI();
+        boolean adminOnly = uri.startsWith("/api/admin/")
+                || uri.startsWith("/api/iot/control/")
+                || uri.equals("/api/iot/control")
+                || uri.equals("/api/iot/data/import")
+                || uri.equals("/api/iot/data/template");
+        if (adminOnly && !principal.isAdmin()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Hanya admin yang boleh mengakses");
         }
         request.setAttribute(AuthPrincipal.REQUEST_ATTRIBUTE, principal);
