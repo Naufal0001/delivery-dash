@@ -41,7 +41,8 @@ export function clearAuthUser(): void {
 export async function apiFetch<T>(path: string, options: RequestInit & { auth?: boolean } = {}): Promise<T> {
   const { auth = true, headers, ...rest } = options
   const finalHeaders = new Headers(headers)
-  if (rest.body && !finalHeaders.has('Content-Type')) {
+  const isFormData = typeof FormData !== 'undefined' && rest.body instanceof FormData
+  if (rest.body && !isFormData && !finalHeaders.has('Content-Type')) {
     finalHeaders.set('Content-Type', 'application/json')
   }
   if (auth) {
@@ -77,4 +78,42 @@ export async function apiFetch<T>(path: string, options: RequestInit & { auth?: 
     throw new ApiError(message, response.status)
   }
   return data as T
+}
+
+export function apiUpload<T>(path: string, formData: FormData): Promise<T> {
+  return apiFetch<T>(path, { method: 'POST', body: formData })
+}
+
+export async function apiDownload(path: string, fallbackFilename: string): Promise<void> {
+  const token = getSavedAuthUser()?.token
+  const headers = new Headers()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  let response: Response
+  try {
+    response = await fetch(`${BASE_URL}${path}`, { headers })
+  } catch {
+    throw new ApiError('Tidak dapat terhubung ke server backend', 0)
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    }
+    throw new ApiError(`Gagal mengunduh file (HTTP ${response.status})`, response.status)
+  }
+
+  const disposition = response.headers.get('Content-Disposition') || ''
+  const match = disposition.match(/filename\*?=(?:UTF-8''|"?)([^";]+)/i)
+  const filename = match ? decodeURIComponent(match[1].replace(/"/g, '')) : fallbackFilename
+
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
 }

@@ -1,27 +1,37 @@
 export type IconName =
   | 'activity'
+  | 'alert'
+  | 'bell'
   | 'bike'
   | 'calculator'
   | 'calendar'
   | 'chevron'
   | 'close'
+  | 'control'
   | 'dashboard'
   | 'distance'
+  | 'download'
   | 'flame'
   | 'heart'
   | 'history'
   | 'logout'
   | 'menu'
+  | 'pdf'
   | 'profile'
+  | 'report'
   | 'rfid'
   | 'score'
+  | 'shield'
+  | 'sliders'
   | 'time'
+  | 'upload'
   | 'weight'
 
 export type UserRole = 'USER' | 'ADMIN'
 
 export type NavigationItem = {
   label: string
+  path: string
   icon: IconName
 }
 
@@ -103,6 +113,8 @@ export type MqttStatus = {
   broker: string
   mqttConnected: boolean
   masterStatus: string
+  controlTopic?: string
+  controlAckTopic?: string
   messageCount: number
   lastMessageAt: string | null
   savedToDb: number
@@ -116,4 +128,215 @@ export type AdminOverview = {
   abandonedSessions: number
   activeSession: SessionSummary | null
   mqtt: MqttStatus
+}
+
+// ===== IoT Control Room Types =====
+
+export type SensorType = 'bpm' | 'rpm' | 'weight'
+export type PeriodDays = 1 | 3 | 7 | 14 | 30
+export type DataSourceFilter = 'ALL' | 'LIVE' | 'IMPORT'
+
+export type SparklinePoint = {
+  label: string
+  value: number
+  source: string
+}
+
+export type OverviewSensorPanel = {
+  sensorType: SensorType
+  label: string
+  unit: string
+  latestValue: number | null
+  status: 'NORMAL' | 'WARNING' | 'CRITICAL' | 'IDLE' | 'NO_DATA'
+  threshold: number | null
+  recordedAt: string | null
+  deviceId: string
+  dataSource: string | null
+  sparkline: SparklinePoint[]
+}
+
+export type IotAlert = {
+  id: string
+  severity: 'CRITICAL' | 'WARNING' | 'INFO'
+  title: string
+  message: string
+  timestamp: string
+}
+
+export type ControlCommandLog = {
+  commandId: number
+  deviceId: string
+  actuator: string
+  command: 'ON' | 'OFF'
+  mode: 'MANUAL' | 'AUTO'
+  triggerSource: string
+  reason: string
+  status: 'PENDING' | 'SENT' | 'EXECUTED' | 'FAILED'
+  ackPayload: string | null
+  createdAt: string
+  executedAt: string | null
+}
+
+export type ControlSetting = {
+  id: number
+  automationMode: 'AUTO' | 'MANUAL'
+  buzzerState: 'ON' | 'OFF'
+  bpmThreshold: number
+  useUserMaxHr: boolean
+  autoOffBelowThreshold: boolean
+  maxWeightKg: number
+  updatedAt: string
+  updatedBy: string | null
+}
+
+export type ControlSummary = {
+  automationMode: 'AUTO' | 'MANUAL'
+  buzzerState: 'ON' | 'OFF'
+  bpmThreshold: number
+  effectiveBpmThreshold: number
+  useUserMaxHr: boolean
+  autoOffBelowThreshold: boolean
+  maxWeightKg: number
+  updatedAt: string
+  lastCommand: ControlCommandLog | null
+}
+
+export type RecentTelemetryRow = {
+  logId: number
+  recordedAt: string
+  deviceId: string
+  userName: string
+  bpm: number | null
+  rpm: number | null
+  weightKg: number | null
+  dataSource: 'LIVE' | 'IMPORT' | string
+  isValid: boolean
+}
+
+export type IotOverview = {
+  projectName: string
+  scopeLabel: string
+  mqtt: MqttStatus
+  activeSession: SessionSummary | null
+  sensors: OverviewSensorPanel[]
+  controlSummary: ControlSummary
+  dataSummary: {
+    recentSampleCount: number
+    liveCount: number
+    importCount: number
+    lastUpdatedAt: string | null
+  }
+  alerts: IotAlert[]
+  recentReadings: RecentTelemetryRow[]
+}
+
+export type SensorStats = {
+  average: number | null
+  min: number | null
+  max: number | null
+  count: number
+  liveCount: number
+  importCount: number
+  lastUpdatedAt: string | null
+}
+
+export type PeriodCoverage = {
+  requestedDays: number
+  availableDays: number
+  earliestRecordAt: string | null
+  isPartial: boolean
+  notice: string | null
+}
+
+export type SensorDetailResponse = {
+  sensorType: SensorType
+  label: string
+  unit: string
+  scopeLabel: string
+  days: number
+  sourceFilter: DataSourceFilter
+  latestValue: number | null
+  latestDeviceId: string
+  latestSource: string | null
+  lastUpdatedAt: string | null
+  status: string
+  threshold: number | null
+  stats: SensorStats
+  coverage: PeriodCoverage
+  series: Array<{
+    timestamp: string
+    label: string
+    value: number
+    source: string
+    deviceId: string
+  }>
+  dailyBuckets: Array<{
+    date: string
+    avg: number
+    min: number
+    max: number
+    count: number
+  }>
+  distribution: Array<{
+    label: string
+    value: number
+  }>
+  records: Array<{
+    logId: number
+    recordedAt: string
+    deviceId: string
+    sensorType: SensorType
+    value: number
+    unit: string
+    dataSource: string
+    isValid: boolean
+    userName: string
+  }>
+}
+
+export type ReportSummaryResponse = {
+  isAdminView: boolean
+  scopeLabel: string
+  sensor: string
+  days: number
+  sourceFilter: DataSourceFilter
+  generatedAt: string
+  totalRows: number
+  liveCount: number
+  importCount: number
+  coverage: PeriodCoverage
+  sensorSummaries: Array<{
+    sensorType: SensorType
+    label: string
+    unit: string
+    stats: SensorStats
+  }>
+  dailyTrend: Array<{
+    date: string
+    avgBpm: number | null
+    avgRpm: number | null
+    avgWeight: number | null
+    count: number
+  }>
+  records: RecentTelemetryRow[]
+}
+
+export type ImportResultResponse = {
+  totalRows: number
+  importedCount: number
+  duplicateCount: number
+  errorCount: number
+  errors: Array<{
+    rowNumber: number
+    reason: string
+  }>
+}
+
+export type ControlStatusResponse = {
+  setting: ControlSetting
+  effectiveBpmThreshold: number
+  activeSession: SessionSummary | null
+  activeUserMaxHr: number | null
+  mqtt: MqttStatus
+  history: ControlCommandLog[]
 }
