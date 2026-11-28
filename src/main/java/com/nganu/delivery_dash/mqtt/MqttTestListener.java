@@ -65,8 +65,6 @@ public class MqttTestListener implements MqttCallbackExtended {
     @Value("${mqtt.topic.control-ack:itenas/d11/deliverydash/control/ack}")
     private String topicControlAck;
 
-    private final TelemetryService telemetryService;
-    private final SystemLogService systemLogService;
     private final ApplicationEventPublisher eventPublisher;
     private final ExecutorService dbWorker = Executors.newSingleThreadExecutor();
     private final AtomicLong savedCount = new AtomicLong();
@@ -164,14 +162,16 @@ public class MqttTestListener implements MqttCallbackExtended {
             topics.add(topicRfid);
             qos.add(1);
         }
+        if (!topicControlAck.isEmpty()) {
+            topics.add(topicControlAck);
+            qos.add(1);
+        }
 
         String[] topicArr = topics.toArray(new String[0]);
         int[] qosArr = qos.stream().mapToInt(Integer::intValue).toArray();
 
         log.info("[mqtt] connected to {} (reconnect={}) | subscribing to {}",
                 serverURI, reconnect, String.join(", ", topics));
-        log.info("[mqtt] connected to {} (reconnect={}) | subscribing to data='{}', status='{}', ack='{}'",
-                serverURI, reconnect, topicData, topicStatus, topicControlAck);
         if (reconnect) {
             dbWorker.submit(() -> systemLogService.record(SystemLogService.MQTT_CONNECTED, "Tersambung kembali ke " + serverURI));
         }
@@ -187,21 +187,6 @@ public class MqttTestListener implements MqttCallbackExtended {
                     log.error("[mqtt] subscribe failed: {}", exception.getMessage());
                 }
             });
-            client.subscribe(
-                    new String[] { topicData, topicStatus, topicControlAck },
-                    new int[] { 0, 1, 1 },
-                    null,
-                    new IMqttActionListener() {
-                        @Override
-                        public void onSuccess(IMqttToken asyncActionToken) {
-                            log.info("[mqtt] subscribed OK -> '{}', '{}' & '{}'", topicData, topicStatus, topicControlAck);
-                        }
-
-                        @Override
-                        public void onFailure(IMqttToken asyncActionToken, Throwable exception) {
-                            log.error("[mqtt] subscribe failed: {}", exception.getMessage());
-                        }
-                    });
         } catch (MqttException e) {
             log.error("[mqtt] subscribe exception: {}", e.getMessage());
         }
@@ -227,16 +212,16 @@ public class MqttTestListener implements MqttCallbackExtended {
             return;
         }
 
-        Map<String, Object> map = parseJson(text);
-        String safeText = sanitizePayload(text, map);
-
-        lastPayload = safeText;
         if (topicControlAck.equals(topic)) {
             log.info("[mqtt] control ack = {}", text);
             dbWorker.submit(() -> eventPublisher.publishEvent(new MqttControlAckEvent(text)));
             return;
         }
-        lastPayload = text;
+
+        Map<String, Object> map = parseJson(text);
+        String safeText = sanitizePayload(text, map);
+
+        lastPayload = safeText;
         lastMessageAt = Instant.now();
         long n = messageCount.incrementAndGet();
         log.debug("[mqtt] #{} topic='{}' payload={}", n, topic, safeText);
@@ -356,6 +341,8 @@ public class MqttTestListener implements MqttCallbackExtended {
         String normalized = RfidScanService.normalize(raw);
         String masked = RfidScanService.mask(normalized != null ? normalized : raw.trim().toUpperCase(Locale.ROOT));
         return text.replace("\"" + raw + "\"", "\"" + masked + "\"");
+    }
+
     /** Mengirim perintah kontrol aktuator (mis. buzzer) ke broker MQTT. */
     public boolean publishControl(String jsonPayload) {
         if (!enabled || client == null || !client.isConnected()) {
