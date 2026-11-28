@@ -48,6 +48,18 @@ export type AuthUser = {
   gender?: string | null
 }
 
+/** Scan RFID terbaru untuk halaman login (tanpa UID). */
+export type RfidScan = {
+  scanId: number
+  scannedAt: string
+}
+
+/** Scan RFID terbaru untuk admin (dengan UID lengkap). */
+export type RfidScanWithUid = RfidScan & {
+  rfidUid: string
+  claimed: boolean
+}
+
 /** Profil di form (string agar mudah diikat ke input). Disimpan ke server, kecuali foto. */
 export type UserProfile = {
   name: string
@@ -66,6 +78,7 @@ export type ServerProfile = {
   name: string
   email: string
   hasRfid: boolean
+  rfidUid: string | null
   birthDate: string | null
   gender: string | null
   weightKg: number | null
@@ -119,6 +132,10 @@ export type MqttStatus = {
   lastMessageAt: string | null
   savedToDb: number
   lastSaveResult: string
+  subscribedRfidTopic?: string | null
+  rfidScanCount?: number
+  lastRfidUid?: string | null
+  lastRfidAt?: string | null
 }
 
 export type AdminOverview = {

@@ -1,20 +1,28 @@
 package com.nganu.delivery_dash.controller;
 
+import com.nganu.delivery_dash.dto.request.AssignRfidRequest;
+import com.nganu.delivery_dash.dto.response.RfidScanWithUidResponse;
 import com.nganu.delivery_dash.dto.response.SessionSummaryResponse;
 import com.nganu.delivery_dash.dto.response.UserProfileResponse;
 import com.nganu.delivery_dash.entity.SystemLog;
 import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.mqtt.MqttTestListener;
+import com.nganu.delivery_dash.repository.AdminRepository;
 import com.nganu.delivery_dash.repository.SessionRepository;
 import com.nganu.delivery_dash.repository.SystemLogRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
 import com.nganu.delivery_dash.security.AuthPrincipal;
+import com.nganu.delivery_dash.service.RfidScanService;
 import com.nganu.delivery_dash.service.SessionService;
+import com.nganu.delivery_dash.service.SystemLogService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,10 +44,13 @@ import java.util.Map;
 public class AdminController {
 
     private final UserRepository userRepository;
+    private final AdminRepository adminRepository;
     private final SessionRepository sessionRepository;
     private final SystemLogRepository systemLogRepository;
     private final SessionService sessionService;
     private final MqttTestListener mqttListener;
+    private final RfidScanService rfidScanService;
+    private final SystemLogService systemLogService;
 
     @GetMapping("/overview")
     public Map<String, Object> overview() {
@@ -71,6 +82,54 @@ public class AdminController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User tidak ditemukan"));
         user.setIsActive(active);
         return UserProfileResponse.from(userRepository.save(user));
+    }
+
+    /** Scan RFID terbaru untuk mode daftar kartu (UID lengkap). */
+    @GetMapping("/rfid/latest")
+    public ResponseEntity<RfidScanWithUidResponse> latestRfidScan(@RequestParam(defaultValue = "0") long after) {
+        return rfidScanService.latestForAdmin(after)
+                .map(scan -> ResponseEntity.ok(RfidScanWithUidResponse.from(scan)))
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** Daftarkan / ganti kartu RFID milik user. */
+    @PutMapping("/users/{userId}/rfid")
+    @Transactional
+    public UserProfileResponse assignRfid(@PathVariable Long userId, @Valid @RequestBody AssignRfidRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User tidak ditemukan"));
+
+        String uid = RfidScanService.normalize(request.getRfidUid());
+        if (uid == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "rfidUid tidak valid");
+        }
+
+        userRepository.findByRfidUid(uid)
+                .filter(other -> !other.getUserId().equals(userId))
+                .ifPresent(other -> {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Kartu RFID sudah dipakai user lain");
+                });
+        if (adminRepository.findByRfidUid(uid).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Kartu RFID sudah dipakai admin");
+        }
+
+        user.setRfidUid(uid);
+        User saved = userRepository.save(user);
+        systemLogService.record(SystemLogService.RFID_ASSIGN,
+                "UID " + RfidScanService.mask(uid) + " didaftarkan ke user #" + userId);
+        return UserProfileResponse.from(saved);
+    }
+
+    /** Lepas kartu RFID dari user. */
+    @DeleteMapping("/users/{userId}/rfid")
+    @Transactional
+    public UserProfileResponse clearRfid(@PathVariable Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User tidak ditemukan"));
+        user.setRfidUid(null);
+        User saved = userRepository.save(user);
+        systemLogService.record(SystemLogService.RFID_CLEAR, "Kartu RFID dilepas dari user #" + userId);
+        return UserProfileResponse.from(saved);
     }
 
     @GetMapping("/sessions")
