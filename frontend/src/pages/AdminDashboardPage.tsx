@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { SessionChart } from '../components/SessionChart'
 import { StatCard } from '../components/StatCard'
 import {
+  assignUserRfidApi,
+  clearUserRfidApi,
   fetchAdminOverviewApi,
   fetchAdminSessionsApi,
   fetchAdminUsersApi,
+  fetchLatestRfidScanApi,
   fetchSystemLogsApi,
   forceStopSessionApi,
   setUserActiveApi,
@@ -30,6 +33,12 @@ export function AdminDashboardPage({ admin, onLogout }: { admin: AuthUser; onLog
   const [openSessionId, setOpenSessionId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [rfidTarget, setRfidTarget] = useState<ServerProfile | null>(null)
+  const [rfidUidInput, setRfidUidInput] = useState('')
+  const [rfidStatus, setRfidStatus] = useState('')
+  const [rfidBusy, setRfidBusy] = useState(false)
+  const rfidLastScanIdRef = useRef(0)
+  const rfidReadyRef = useRef(false)
 
   const refresh = useCallback(async () => {
     try {
@@ -77,6 +86,87 @@ export function AdminDashboardPage({ admin, onLogout }: { admin: AuthUser; onLog
       setError(err instanceof Error ? err.message : 'Gagal mengubah status user')
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const openRfidPanel = async (user: ServerProfile) => {
+    rfidReadyRef.current = false
+    setRfidUidInput(user.rfidUid ?? '')
+    setRfidStatus('Tempelkan kartu RFID baru, atau ketik UID secara manual.')
+    try {
+      const latest = await fetchLatestRfidScanApi(0)
+      if (latest) rfidLastScanIdRef.current = latest.scanId
+    } catch {
+      // abaikan; panel tetap bisa memakai input manual
+    }
+    rfidReadyRef.current = true
+    setRfidTarget(user)
+  }
+
+  const closeRfidPanel = () => {
+    rfidReadyRef.current = false
+    setRfidTarget(null)
+    setRfidUidInput('')
+    setRfidStatus('')
+  }
+
+  // Saat panel registrasi terbuka: dengarkan scan baru dari MQTT.
+  useEffect(() => {
+    if (!rfidTarget || !rfidReadyRef.current) return
+    let cancelled = false
+    const poll = async () => {
+      try {
+        const scan = await fetchLatestRfidScanApi(rfidLastScanIdRef.current)
+        if (cancelled || !scan) return
+        rfidLastScanIdRef.current = scan.scanId
+        setRfidUidInput(scan.rfidUid)
+        setRfidStatus(`Kartu terdeteksi: ${scan.rfidUid}. Klik Simpan untuk mendaftarkan.`)
+      } catch {
+        // abaikan gangguan jaringan sesaat
+      }
+    }
+    const timer = window.setInterval(poll, 1000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [rfidTarget])
+
+  const saveRfid = async () => {
+    if (!rfidTarget) return
+    const uid = rfidUidInput.trim()
+    if (!uid) {
+      setRfidStatus('UID tidak boleh kosong.')
+      return
+    }
+    setRfidBusy(true)
+    try {
+      const updated = await assignUserRfidApi(rfidTarget.id, uid)
+      setUsers((list) => list.map((u) => (u.id === updated.id ? updated : u)))
+      setRfidTarget(updated)
+      setRfidUidInput(updated.rfidUid ?? '')
+      setRfidStatus(`Kartu ${updated.rfidUid} tersimpan untuk ${updated.name}.`)
+    } catch (err) {
+      setRfidStatus(err instanceof Error ? err.message : 'Gagal menyimpan RFID')
+    } finally {
+      setRfidBusy(false)
+    }
+  }
+
+  const clearRfid = async () => {
+    if (!rfidTarget) return
+    if (!window.confirm(`Hapus kartu RFID dari ${rfidTarget.name}?`)) return
+    setRfidBusy(true)
+    try {
+      const updated = await clearUserRfidApi(rfidTarget.id)
+      setUsers((list) => list.map((u) => (u.id === updated.id ? updated : u)))
+      setRfidTarget(updated)
+      setRfidUidInput('')
+      setRfidStatus('Kartu RFID dilepas.')
+    } catch (err) {
+      setRfidStatus(err instanceof Error ? err.message : 'Gagal menghapus RFID')
+    } finally {
+      setRfidBusy(false)
     }
   }
 
@@ -237,47 +327,117 @@ export function AdminDashboardPage({ admin, onLogout }: { admin: AuthUser; onLog
           )}
 
           {tab === 'users' && (
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Nama</th>
-                    <th>Email</th>
-                    <th>RFID</th>
-                    <th>Berat / Tinggi</th>
-                    <th>Status</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((u) => (
-                    <tr key={u.id}>
-                      <td>{u.name}</td>
-                      <td>{u.email}</td>
-                      <td>{u.hasRfid ? 'Terdaftar' : '-'}</td>
-                      <td>
-                        {formatNumber(u.weightKg, 'kg')} / {formatNumber(u.heightCm, 'cm')}
-                      </td>
-                      <td>
-                        <span className={`status-pill status-pill--${u.isActive ? 'completed' : 'abandoned'}`}>
-                          {u.isActive ? 'Aktif' : 'Nonaktif'}
-                        </span>
-                      </td>
-                      <td>
+            <>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Nama</th>
+                      <th>Email</th>
+                      <th>RFID UID</th>
+                      <th>Berat / Tinggi</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users.map((u) => (
+                      <tr key={u.id}>
+                        <td>{u.name}</td>
+                        <td>{u.email}</td>
+                        <td>{u.rfidUid ?? '-'}</td>
+                        <td>
+                          {formatNumber(u.weightKg, 'kg')} / {formatNumber(u.heightCm, 'cm')}
+                        </td>
+                        <td>
+                          <span className={`status-pill status-pill--${u.isActive ? 'completed' : 'abandoned'}`}>
+                            {u.isActive ? 'Aktif' : 'Nonaktif'}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="admin-actions">
+                            <button
+                              className="ghost-button"
+                              disabled={busyId === u.id}
+                              onClick={() => void openRfidPanel(u)}
+                              type="button"
+                            >
+                              {u.hasRfid ? 'Ganti RFID' : 'Daftarkan RFID'}
+                            </button>
+                            <button
+                              className="ghost-button"
+                              disabled={busyId === u.id}
+                              onClick={() => toggleUser(u)}
+                              type="button"
+                            >
+                              {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {rfidTarget && (
+                <div className="rfid-admin-panel">
+                  <div>
+                    <p className="section-kicker">Registrasi Kartu RFID</p>
+                    <h3>{rfidTarget.name}</h3>
+                    <p>{rfidTarget.email}</p>
+                    <p className="rfid-admin-panel__hint">
+                      Tap kartu ke reader. UID akan terisi otomatis, lalu klik Simpan.
+                    </p>
+                  </div>
+                  <div className="auth-form">
+                    <label htmlFor="admin-rfid-uid">UID Kartu RFID</label>
+                    <input
+                      id="admin-rfid-uid"
+                      onChange={(e) => {
+                        setRfidUidInput(e.target.value)
+                        setRfidStatus('')
+                      }}
+                      placeholder="Contoh: A1B2C3D4"
+                      value={rfidUidInput}
+                    />
+                    {rfidStatus && (
+                      <p className="auth-message auth-message--notice" role="status">
+                        {rfidStatus}
+                      </p>
+                    )}
+                    <div className="admin-actions">
+                      <button
+                        className="primary-button"
+                        disabled={rfidBusy}
+                        onClick={() => void saveRfid()}
+                        type="button"
+                      >
+                        {rfidBusy ? 'Menyimpan…' : 'Simpan'}
+                      </button>
+                      {rfidTarget.hasRfid && (
                         <button
                           className="ghost-button"
-                          disabled={busyId === u.id}
-                          onClick={() => toggleUser(u)}
+                          disabled={rfidBusy}
+                          onClick={() => void clearRfid()}
                           type="button"
                         >
-                          {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                          Hapus
                         </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      )}
+                      <button
+                        className="ghost-button"
+                        disabled={rfidBusy}
+                        onClick={closeRfidPanel}
+                        type="button"
+                      >
+                        Tutup
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {tab === 'logs' && (

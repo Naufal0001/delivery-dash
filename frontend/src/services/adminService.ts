@@ -1,4 +1,10 @@
-import type { AdminOverview, ServerProfile, SessionSummary, SystemLogEntry } from '../types'
+import type {
+  AdminOverview,
+  RfidScanWithUid,
+  ServerProfile,
+  SessionSummary,
+  SystemLogEntry,
+} from '../types'
 import { apiFetch } from './apiClient'
 
 export function fetchAdminOverviewApi(): Promise<AdminOverview> {
@@ -14,6 +20,21 @@ export function setUserActiveApi(userId: number, isActive: boolean): Promise<Ser
     method: 'PUT',
     body: JSON.stringify({ isActive }),
   })
+}
+
+export function fetchLatestRfidScanApi(after = 0): Promise<RfidScanWithUid | null> {
+  return apiFetch<RfidScanWithUid | null>(`/admin/rfid/latest?after=${after}`)
+}
+
+export function assignUserRfidApi(userId: number, rfidUid: string): Promise<ServerProfile> {
+  return apiFetch<ServerProfile>(`/admin/users/${userId}/rfid`, {
+    method: 'PUT',
+    body: JSON.stringify({ rfidUid }),
+  })
+}
+
+export function clearUserRfidApi(userId: number): Promise<ServerProfile> {
+  return apiFetch<ServerProfile>(`/admin/users/${userId}/rfid`, { method: 'DELETE' })
 }
 
 export function fetchAdminSessionsApi(limit = 50): Promise<SessionSummary[]> {

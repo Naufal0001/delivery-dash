@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
-import { loginManualApi, loginRfidApi, saveAuthUser } from '../services/authService'
+import { ApiError } from '../services/apiClient'
+import {
+  claimRfidScanApi,
+  fetchLatestRfidScanApi,
+  loginManualApi,
+  loginRfidApi,
+  saveAuthUser,
+} from '../services/authService'
 import type { AuthUser } from '../types'
 
 export function AuthPage({
@@ -17,7 +24,12 @@ export function AuthPage({
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [scanStatus, setScanStatus] = useState('')
   const rfidInputRef = useRef<HTMLInputElement>(null)
+  const lastScanTimeRef = useRef('')
+  const claimingRef = useRef(false)
+  const loadingRef = useRef(false)
+  const onLoginRef = useRef(onLogin)
 
   // Otomatis fokus ke input RFID saat tab RFID dipilih agar alat reader langsung terbaca
   useEffect(() => {
@@ -25,6 +37,62 @@ export function AuthPage({
       rfidInputRef.current?.focus()
     }
   }, [method])
+
+  useEffect(() => {
+    loadingRef.current = loading
+  }, [loading])
+
+  useEffect(() => {
+    onLoginRef.current = onLogin
+  }, [onLogin])
+
+  // Polling scan RFID: tap kartu langsung login tanpa harus membuka tab RFID.
+  useEffect(() => {
+    let cancelled = false
+
+    const poll = async () => {
+      if (cancelled || claimingRef.current || loadingRef.current) return
+
+      let scan
+      try {
+        scan = await fetchLatestRfidScanApi(0)
+      } catch {
+        return
+      }
+      if (cancelled || !scan || scan.scannedAt === lastScanTimeRef.current) return
+
+      claimingRef.current = true
+      setScanStatus('Kartu terdeteksi, memverifikasi…')
+      try {
+        const user = await claimRfidScanApi(scan.scanId)
+        lastScanTimeRef.current = scan.scannedAt
+        if (cancelled) return
+        saveAuthUser(user)
+        setScanStatus(`Selamat datang, ${user.name}!`)
+        onLoginRef.current(user)
+      } catch (err) {
+        if (err instanceof ApiError && [404, 409, 410].includes(err.status)) {
+          lastScanTimeRef.current = scan.scannedAt
+          if (!cancelled) {
+            setScanStatus(
+              err.status === 404
+                ? 'Kartu belum terdaftar. Hubungi admin untuk mendaftarkan kartu.'
+                : 'Scan sudah dipakai atau kedaluwarsa. Tempelkan kartu lagi.',
+            )
+          }
+        }
+      } finally {
+        claimingRef.current = false
+      }
+    }
+
+    void poll()
+    const timer = window.setInterval(poll, 1000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [])
 
   const submitManualLogin = async () => {
     setError('')
@@ -128,6 +196,12 @@ export function AuthPage({
               RFID (Opsional)
             </button>
           </div>
+
+          {scanStatus && (
+            <p className="auth-message auth-message--notice" role="status">
+              {scanStatus}
+            </p>
+          )}
 
           {method === 'rfid' ? (
             <div className="auth-form">
