@@ -16,10 +16,23 @@ public class SensorLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long logId; // Menggunakan Long (BIGINT) karena datanya akan sangat banyak
 
-    // Relasi Many-to-One: Banyak log dimiliki oleh 1 Sesi
+    // Relasi Many-to-One: Opsional (null jika data berasal dari import historis di luar sesi)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "session_id", nullable = false)
+    @JoinColumn(name = "session_id", nullable = true)
     private Session session;
+
+    // Pemilik data (diisi langsung dari sesi aktif atau user_email saat import)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
+    @Column(nullable = false, length = 50)
+    @Builder.Default
+    private String deviceId = "ESP32-BIKE-01";
+
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private String dataSource = "LIVE"; // LIVE | IMPORT
 
     @Column(nullable = false, updatable = false)
     @Builder.Default
@@ -28,6 +41,8 @@ public class SensorLog {
     private Integer bpm;
 
     private Double rpm;
+
+    private Double weightKg;
 
     @Column(nullable = false)
     @Builder.Default
