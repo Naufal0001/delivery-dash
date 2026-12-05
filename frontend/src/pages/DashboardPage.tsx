@@ -1,14 +1,25 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Icon } from '../components/Icon'
-import { RecentActivity } from '../components/RecentActivity'
-import { SessionCard } from '../components/SessionCard'
-import { StatCard } from '../components/StatCard'
-import { fetchLatestTelemetryApi, type LiveTelemetry } from '../services/sessionService'
-import type { IconName, SessionSummary, UserProfile } from '../types'
-import { formatNumber, formatStopwatch, rpmToKmh } from '../utils/formatters'
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { CalorieBurnPanel } from "../components/CalorieBurnPanel";
+import { Icon } from "../components/Icon";
+import { RecentActivity } from "../components/RecentActivity";
+import { SessionCard } from "../components/SessionCard";
+import { SessionChart } from "../components/SessionChart";
+import { StatCard } from "../components/StatCard";
+import type { LiveChartPoint } from "../components/charts/LiveScrollingChart";
+import {
+  fetchLatestTelemetryApi,
+  type LiveTelemetry,
+} from "../services/sessionService";
+import type { IconName, SessionSummary, UserProfile } from "../types";
+import {
+  formatClock,
+  formatNumber,
+  formatStopwatch,
+  rpmToKmh,
+} from "../utils/formatters";
 
-const POLL_INTERVAL_MS = 2000
+const POLL_INTERVAL_MS = 2000;
 
 export function DashboardPage({
   profile,
@@ -18,116 +29,138 @@ export function DashboardPage({
   busy,
   onToggleWorkout,
 }: {
-  profile: UserProfile
-  latestSession: SessionSummary | null
-  activeSessionId: number | null
-  workoutStartedAt: number | null
-  busy: boolean
-  onToggleWorkout: () => void
+  profile: UserProfile;
+  latestSession: SessionSummary | null;
+  activeSessionId: number | null;
+  workoutStartedAt: number | null;
+  busy: boolean;
+  onToggleWorkout: () => void;
 }) {
-  const sessionActive = workoutStartedAt !== null && activeSessionId !== null
-  const [now, setNow] = useState(() => Date.now())
-  const [liveData, setLiveData] = useState<LiveTelemetry | null>(null)
+  const sessionActive = workoutStartedAt !== null && activeSessionId !== null;
+  const [now, setNow] = useState(() => Date.now());
+  const [liveData, setLiveData] = useState<LiveTelemetry | null>(null);
+  const [calorieHistory, setCalorieHistory] = useState<LiveChartPoint[]>([]);
+
+  // Grafik kalori selalu mulai dari nol setiap sesi baru.
+  useEffect(() => {
+    setCalorieHistory([]);
+  }, [activeSessionId]);
 
   // Stopwatch: selalu dihitung dari startTime server, jadi tetap benar setelah refresh
   useEffect(() => {
-    if (!sessionActive) return
-    setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [sessionActive])
+    if (!sessionActive) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [sessionActive]);
 
   // Tarik data BPM & RPM terbaru setiap 2 detik saat sesi aktif
   useEffect(() => {
     if (!sessionActive || !activeSessionId) {
-      setLiveData(null)
-      return
+      setLiveData(null);
+      return;
     }
-    let cancelled = false
+    let cancelled = false;
     const poll = async () => {
       try {
-        const data = await fetchLatestTelemetryApi(activeSessionId)
-        if (!cancelled) setLiveData(data)
+        const data = await fetchLatestTelemetryApi(activeSessionId);
+        if (cancelled) return;
+        setLiveData(data);
+        const kcal = data.caloriesKcal;
+        if (typeof kcal === "number") {
+          const label = formatClock(new Date().toISOString());
+          setCalorieHistory((current) => {
+            const point = { label, value: kcal };
+            const last = current[current.length - 1];
+            const next =
+              last && last.label === label
+                ? [...current.slice(0, -1), point]
+                : [...current, point];
+            return next.slice(-120);
+          });
+        }
       } catch {
         // Abaikan error sementara saat polling
       }
-    }
-    void poll()
-    const interval = window.setInterval(poll, POLL_INTERVAL_MS)
+    };
+    void poll();
+    const interval = window.setInterval(poll, POLL_INTERVAL_MS);
     return () => {
-      cancelled = true
-      window.clearInterval(interval)
-    }
-  }, [sessionActive, activeSessionId])
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [sessionActive, activeSessionId]);
 
   const elapsedSeconds = sessionActive
     ? Math.max(0, Math.floor((now - (workoutStartedAt ?? now)) / 1000))
-    : (latestSession?.durationSec ?? 0)
+    : (latestSession?.durationSec ?? 0);
 
-  const hasRpm = sessionActive && liveData?.rpm !== null && liveData?.rpm !== undefined
-  const hasBpm = sessionActive && liveData?.bpm !== null && liveData?.bpm !== undefined
-  const hasWeight = sessionActive && liveData?.weightKg !== null && liveData?.weightKg !== undefined
+  const hasRpm =
+    sessionActive && liveData?.rpm !== null && liveData?.rpm !== undefined;
+  const hasBpm =
+    sessionActive && liveData?.bpm !== null && liveData?.bpm !== undefined;
+  const hasWeight =
+    sessionActive &&
+    liveData?.weightKg !== null &&
+    liveData?.weightKg !== undefined;
   const liveCalories = sessionActive
-    ? liveData?.caloriesKcal ?? null
-    : latestSession?.caloriesKcal ?? null
+    ? (liveData?.caloriesKcal ?? null)
+    : (latestSession?.caloriesKcal ?? null);
+  const liveCaloriesPerMinute = sessionActive
+    ? (liveData?.caloriesPerMinute ??
+      (liveCalories !== null && elapsedSeconds > 0
+        ? liveCalories / (elapsedSeconds / 60)
+        : null))
+    : null;
+  const liveAvgBpm = sessionActive ? (liveData?.avgBpm ?? null) : null;
+  const liveAvgRpm = sessionActive ? (liveData?.avgRpm ?? null) : null;
 
   const statistics: Array<{
-    label: string
-    value: string
-    unit: string
-    icon: IconName
-    detail: string
+    label: string;
+    value: string;
+    unit: string;
+    icon: IconName;
+    detail: string;
   }> = [
     {
-      label: 'Weight',
-      value: hasWeight ? formatNumber(liveData!.weightKg) : (profile.weight || '--'),
-      unit: 'kg',
-      icon: 'weight',
+      label: "Weight",
+      value: hasWeight
+        ? formatNumber(liveData!.weightKg)
+        : profile.weight || "--",
+      unit: "kg",
+      icon: "weight",
       detail: hasWeight
-        ? 'Live from sensor'
+        ? "Live from sensor"
         : profile.weight
-          ? 'From your profile'
-          : 'Add weight in profile',
+          ? "From your profile"
+          : "Add weight in profile",
     },
     {
-      label: 'Speed',
-      value: hasRpm ? rpmToKmh(liveData!.rpm!).toFixed(1) : '--',
-      unit: 'km/h',
-      icon: 'distance',
-      detail: hasRpm ? `${liveData!.rpm} RPM live` : 'Waiting for IoT data',
+      label: "Speed",
+      value: hasRpm ? rpmToKmh(liveData!.rpm!).toFixed(1) : "--",
+      unit: "km/h",
+      icon: "distance",
+      detail: hasRpm ? `${liveData!.rpm} RPM live` : "Waiting for IoT data",
     },
     {
-      label: 'Time',
+      label: "Time",
       value: formatStopwatch(elapsedSeconds),
-      unit: '',
-      icon: 'time',
+      unit: "",
+      icon: "time",
       detail: sessionActive
         ? `Session #${activeSessionId}`
         : latestSession
-          ? 'Last session duration'
-          : 'Starts with your workout',
+          ? "Last session duration"
+          : "Starts with your workout",
     },
     {
-      label: 'Heart Rate',
-      value: hasBpm ? String(liveData!.bpm) : '--',
-      unit: 'BPM',
-      icon: 'heart',
-      detail: hasBpm ? 'Live from sensor' : 'Waiting for IoT data',
+      label: "Heart Rate",
+      value: hasBpm ? String(liveData!.bpm) : "--",
+      unit: "BPM",
+      icon: "heart",
+      detail: hasBpm ? "Live from sensor" : "Waiting for IoT data",
     },
-    {
-      label: 'Calories Burned',
-      value: liveCalories !== null && liveCalories !== undefined ? formatNumber(liveCalories) : '--',
-      unit: 'kcal',
-      icon: 'flame',
-      detail: sessionActive
-        ? hasBpm || hasRpm
-          ? 'Live estimate from session data'
-          : 'Waiting for IoT data'
-        : latestSession
-          ? 'Last completed session'
-          : 'No workout data',
-    },
-  ]
+  ];
 
   return (
     <div className="dashboard">
@@ -140,7 +173,7 @@ export function DashboardPage({
           <span className="data-note">
             {sessionActive
               ? `Active DB Session #${activeSessionId} • ${liveData?.totalPoints ?? 0} data points`
-              : 'IoT values appear when available'}
+              : "IoT values appear when available"}
           </span>
         </div>
         <div className="stats-grid">
@@ -149,15 +182,51 @@ export function DashboardPage({
           ))}
         </div>
         <button
-          className={`workout-session-button ${sessionActive ? 'workout-session-button--stop' : ''}`}
+          className={`workout-session-button ${sessionActive ? "workout-session-button--stop" : ""}`}
           disabled={busy}
           onClick={onToggleWorkout}
           type="button"
         >
-          {busy ? <span className="button-spinner" /> : <Icon name={sessionActive ? 'close' : 'bike'} size={19} />}
-          <span>{busy ? 'Memproses…' : sessionActive ? 'Stop Session' : 'Start Workout'}</span>
+          {busy ? (
+            <span className="button-spinner" />
+          ) : (
+            <Icon name={sessionActive ? "close" : "bike"} size={19} />
+          )}
+          <span>
+            {busy
+              ? "Memproses…"
+              : sessionActive
+                ? "Stop Session"
+                : "Start Workout"}
+          </span>
         </button>
       </section>
+
+      <CalorieBurnPanel
+        active={sessionActive}
+        avgBpm={liveAvgBpm}
+        avgRpm={liveAvgRpm}
+        calories={liveCalories}
+        caloriesPerMinute={liveCaloriesPerMinute}
+        elapsedSeconds={elapsedSeconds}
+        history={calorieHistory}
+        lastSession={latestSession}
+      />
+
+      {!sessionActive && latestSession && (
+        <section className="panel" aria-labelledby="last-session-chart-title">
+          <div className="panel__header">
+            <div>
+              <p className="section-kicker">Hasil Sesi Terakhir</p>
+              <h2 id="last-session-chart-title">Grafik Per Data Sensor</h2>
+            </div>
+            <Link className="ghost-button" to="/history">
+              Riwayat Sesi →
+            </Link>
+          </div>
+          <SessionChart sessionId={latestSession.sessionId} />
+        </section>
+      )}
 
       <section aria-label="Detail Monitoring">
         <p className="section-kicker">Detail Monitoring</p>
@@ -181,5 +250,5 @@ export function DashboardPage({
 
       <RecentActivity session={latestSession} />
     </div>
-  )
+  );
 }

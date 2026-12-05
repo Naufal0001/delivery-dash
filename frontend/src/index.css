@@ -1,8 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
-@import 'tailwindcss';
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
 
 :root {
-  font-family: 'DM Sans', sans-serif;
+  font-family: "DM Sans", sans-serif;
   color: #20231f;
   background: #f4f5f1;
   font-synthesis: none;
@@ -57,7 +57,11 @@ button:focus-visible {
   overflow: hidden;
   color: #f5f7f1;
   background:
-    radial-gradient(circle at 85% 18%, rgba(212, 243, 74, 0.14), transparent 25%),
+    radial-gradient(
+      circle at 85% 18%,
+      rgba(212, 243, 74, 0.14),
+      transparent 25%
+    ),
     var(--sidebar);
   padding: 34px 42px;
 }
@@ -73,7 +77,7 @@ button:focus-visible {
   box-shadow:
     0 0 0 55px rgba(255, 255, 255, 0.025),
     0 0 0 110px rgba(255, 255, 255, 0.018);
-  content: '';
+  content: "";
 }
 
 .auth-brand {
@@ -367,7 +371,7 @@ button:focus-visible {
   color: var(--ink);
   background: var(--surface-soft);
   padding: 5px 8px;
-  font-family: 'DM Sans', sans-serif;
+  font-family: "DM Sans", sans-serif;
   font-size: 10px;
   font-weight: 700;
 }
@@ -1358,7 +1362,11 @@ main {
   border: 1px solid #dce0d6;
   border-radius: var(--radius-md);
   background:
-    radial-gradient(circle at 90% 0%, rgba(212, 243, 74, 0.22), transparent 35%),
+    radial-gradient(
+      circle at 90% 0%,
+      rgba(212, 243, 74, 0.22),
+      transparent 35%
+    ),
     var(--surface);
   padding: 28px;
 }
@@ -1371,7 +1379,7 @@ main {
   height: 260px;
   border: 1px solid rgba(123, 135, 112, 0.1);
   border-radius: 50%;
-  content: '';
+  content: "";
 }
 
 .calculator-result__empty {
@@ -1709,7 +1717,6 @@ main {
   .calculator-result {
     min-height: 0;
   }
-
 }
 
 @media (max-width: 880px) {
@@ -2177,7 +2184,7 @@ main {
 }
 
 .history-row--button:hover,
-.history-row--button[aria-expanded='true'] {
+.history-row--button[aria-expanded="true"] {
   background: var(--surface-soft);
 }
 
@@ -2259,7 +2266,7 @@ main {
   margin-right: 6px;
   vertical-align: middle;
   border-radius: 2px;
-  content: '';
+  content: "";
 }
 
 .legend--bpm::before {
@@ -2343,7 +2350,7 @@ main {
 }
 
 .admin-table__clickable:hover,
-.admin-table__clickable[aria-expanded='true'] {
+.admin-table__clickable[aria-expanded="true"] {
   background: var(--surface-soft);
 }
 
@@ -2432,7 +2439,6 @@ main {
     margin-left: 0;
   }
 }
-
 
 /* ===== IoT Control Room Shell, Panels, Charts, Controlling & Print PDF ===== */
 
@@ -3138,8 +3144,8 @@ main {
   color: var(--ink);
 }
 
-.control-form input[type='text'],
-.control-form input[type='number'] {
+.control-form input[type="text"],
+.control-form input[type="number"] {
   width: 100%;
   min-height: 42px;
   border: 1px solid #cfd3ca;
@@ -3289,10 +3295,571 @@ main {
   }
 }
 
-
 .dashboard-quicklinks {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 16px;
+}
+
+/* ===== Sensor realtime / historis ===== */
+
+.sensor-mode-tabs {
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-soft);
+}
+
+.sensor-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 16px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    background 160ms ease;
+}
+
+.sensor-mode-tab:hover {
+  color: var(--ink);
+}
+
+.sensor-mode-tab--active {
+  color: var(--accent-dark);
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(31, 35, 28, 0.08);
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #3c9a2f;
+  box-shadow: 0 0 0 3px rgba(60, 154, 47, 0.14);
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.sensor-realtime-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sensor-live-hero {
+  padding: 24px 26px;
+}
+
+.sensor-live-hero__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.sensor-live-hero__value {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.sensor-live-hero__value strong {
+  font-size: clamp(44px, 7vw, 72px);
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+}
+
+.sensor-live-hero__value span {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sensor-live-hero__meta {
+  margin: 10px 0 0;
+  color: var(--subtle);
+  font-size: 12px;
+}
+
+/* ===== Statistik naik-turun ===== */
+
+.trend-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.trend-stat {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  padding: 15px 16px;
+}
+
+.trend-stat__label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.trend-stat__value {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-top: 7px;
+  color: var(--ink);
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+
+.trend-stat__arrow {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.trend-stat > p {
+  margin: 5px 0 0;
+  color: var(--subtle);
+  font-size: 11px;
+}
+
+.trend-stat--up {
+  border-color: #c9e3b9;
+  background: #f2f9ec;
+}
+
+.trend-stat--up .trend-stat__value {
+  color: #2f6b1d;
+}
+
+.trend-stat--down {
+  border-color: #f0c6c2;
+  background: #fdf1f0;
+}
+
+.trend-stat--down .trend-stat__value {
+  color: #a4281c;
+}
+
+.trend-stats-empty {
+  margin-top: 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  padding: 18px;
+  color: var(--muted);
+  background: var(--surface-soft);
+  font-size: 12px;
+}
+
+/* ===== Grafik realtime ===== */
+
+.live-chart {
+  margin-top: 14px;
+}
+
+.live-chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.live-chart__grid {
+  stroke: #eceee7;
+  stroke-width: 1;
+}
+
+.live-chart__axis {
+  fill: #8a8f86;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.live-chart__last-dot {
+  animation: live-dot-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes live-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.live-chart__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.live-chart__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.live-chart__live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3c9a2f;
+  box-shadow: 0 0 0 3px rgba(60, 154, 47, 0.14);
+}
+
+.live-chart__latest strong {
+  color: var(--ink);
+}
+
+.live-chart-empty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  background: var(--surface-soft);
+  font-size: 12px;
+  text-align: center;
+}
+
+.live-chart-empty__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #c4c9bd;
+}
+
+/* ===== Panel kalori dashboard ===== */
+
+.calorie-panel {
+  display: grid;
+  gap: 18px;
+  border-color: #e6d9c8;
+  background:
+    radial-gradient(
+      circle at 92% 8%,
+      rgba(212, 243, 74, 0.22),
+      transparent 34%
+    ),
+    #fffdf8;
+}
+
+.calorie-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calorie-panel__title {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.calorie-panel__icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 13px;
+  color: #9a3412;
+  background: #ffe9d8;
+}
+
+.calorie-panel__title h2 {
+  margin: 2px 0 0;
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+
+.calorie-panel__hero {
+  display: grid;
+  gap: 4px;
+}
+
+.calorie-panel__value {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.calorie-panel__value strong {
+  font-size: clamp(52px, 8vw, 86px);
+  line-height: 0.9;
+  letter-spacing: -0.07em;
+  color: #3b2a12;
+}
+
+.calorie-panel__value span {
+  color: #9a6b3a;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.calorie-panel__sub {
+  max-width: 720px;
+  margin: 0;
+  color: #7d6a53;
+  font-size: 13px;
+}
+
+.calorie-panel__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.calorie-panel__metrics > div {
+  border: 1px solid #eee1cf;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.72);
+  padding: 12px 14px;
+}
+
+.calorie-panel__metrics span {
+  display: block;
+  color: #9a8267;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.calorie-panel__metrics strong {
+  display: block;
+  margin-top: 4px;
+  color: #3b2a12;
+  font-size: 15px;
+}
+
+.calorie-panel__chart {
+  border-top: 1px solid #f0e5d6;
+  padding-top: 4px;
+}
+
+.calorie-panel__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  border-radius: var(--radius-sm);
+  padding: 11px 13px;
+  color: #7d6a53;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.calorie-panel__note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+/* ===== Pagination data mentah ===== */
+
+.raw-table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination .ghost-button {
+  width: auto;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 12px;
+}
+
+/* ===== Ringkasan olahan ===== */
+
+.sensor-processed {
+  padding: 0;
+}
+
+.sensor-processed > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sensor-processed > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sensor-processed > summary strong {
+  display: block;
+  font-size: 15px;
+}
+
+.sensor-processed > summary small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.sensor-processed[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.sensor-processed[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.sensor-processed > .cr-two-col {
+  padding: 18px 22px 22px;
+}
+
+/* ===== Grafik sesi per sensor ===== */
+
+.session-sensor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.session-sensor-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  padding: 12px 14px;
+}
+
+.session-sensor-card__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.session-sensor-card__head h4 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.session-sensor-card__head > span:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.session-sensor-card__dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.session-sensor-card__chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 6px;
+}
+
+.session-sensor-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.session-sensor-card__stats strong {
+  color: var(--ink);
+}
+
+@media (max-width: 960px) {
+  .trend-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .calorie-panel__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .trend-stats-grid,
+  .calorie-panel__metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .sensor-live-hero {
+    padding: 18px;
+  }
+
+  .sensor-mode-tabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .sensor-mode-tab {
+    flex: 1;
+    justify-content: center;
+  }
 }

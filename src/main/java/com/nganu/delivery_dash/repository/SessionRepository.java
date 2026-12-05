@@ -41,7 +41,4 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     List<Session> findAllByOrderByStartTimeDesc(Pageable pageable);
 
     long countByStatus(String status);
-
-    /** Jumlah seluruh sesi milik satu user (dipakai sebelum admin menghapus akun). */
-    long countByUser_UserId(Long userId);
 }

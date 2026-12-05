@@ -100,9 +100,21 @@ public class SessionController {
     @GetMapping("/{sessionId}/latest")
     public Map<String, Object> getLatestTelemetry(@PathVariable Long sessionId, AuthPrincipal me) {
         Session session = requireAccess(sessionId, me);
+        SensorStats stats = sensorLogRepository.statsForSession(sessionId);
+        Double avgBpm = stats == null || stats.getAvgBpm() == null ? null : round1(stats.getAvgBpm());
+        Double avgRpm = stats == null || stats.getAvgRpm() == null ? null : round1(stats.getAvgRpm());
+
+        long elapsed = Math.max(0, Duration.between(session.getStartTime(), LocalDateTime.now()).getSeconds());
+        int durationSec = (int) Math.min(Integer.MAX_VALUE, elapsed);
+        double calories = calorieService.estimate(session.getUser(), session.getWeightKg(), avgBpm, avgRpm, durationSec);
+
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("totalPoints", sensorLogRepository.countBySession_SessionId(sessionId));
-        response.put("caloriesKcal", liveCaloriesKcal(session));
+        response.put("caloriesKcal", calories);
+        response.put("caloriesPerMinute", durationSec > 0 ? round1(calories / (durationSec / 60.0)) : 0.0);
+        response.put("elapsedSec", durationSec);
+        response.put("avgBpm", avgBpm);
+        response.put("avgRpm", avgRpm);
         sensorLogRepository.findFirstBySession_SessionIdOrderByRecordedAtDescLogIdDesc(sessionId)
                 .ifPresentOrElse(latest -> {
                     response.put("bpm", latest.getBpm());
@@ -132,16 +144,6 @@ public class SessionController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Sesi ini bukan milik Anda");
         }
         return session;
-    }
-
-    /** Estimasi kalori berjalan: rumus sama dengan rekap akhir, dievaluasi pada durasi saat ini. */
-    private double liveCaloriesKcal(Session session) {
-        long elapsed = Math.max(0, Duration.between(session.getStartTime(), LocalDateTime.now()).getSeconds());
-        int durationSec = (int) Math.min(Integer.MAX_VALUE, elapsed);
-        SensorStats st = sensorLogRepository.statsForSession(session.getSessionId());
-        Double avgBpm = st == null || st.getAvgBpm() == null ? null : round1(st.getAvgBpm());
-        Double avgRpm = st == null || st.getAvgRpm() == null ? null : round1(st.getAvgRpm());
-        return calorieService.estimate(session.getUser(), session.getWeightKg(), avgBpm, avgRpm, durationSec);
     }
 
     private static double round1(double v) {

@@ -70,16 +70,19 @@ public class GameApiService {
                 List<String> labels = new ArrayList<>();
                 List<Integer> bpmData = new ArrayList<>();
                 List<Double> rpmData = new ArrayList<>();
+                List<Double> weightData = new ArrayList<>();
                 for (int i = 0; i < logs.size(); i += step) {
                         SensorLog l = logs.get(i);
                         labels.add(l.getRecordedAt() != null ? l.getRecordedAt().format(TIME) : "-");
                         bpmData.add(l.getBpm());
                         rpmData.add(l.getRpm());
+                        weightData.add(l.getWeightKg());
                 }
                 return ChartDataResponse.builder()
                                 .labels(labels)
                                 .bpmData(bpmData)
                                 .rpmData(rpmData)
+                                .weightData(weightData)
                                 .build();
         }
 }

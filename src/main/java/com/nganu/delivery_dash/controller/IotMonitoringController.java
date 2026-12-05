@@ -34,8 +34,10 @@ public class IotMonitoringController {
                                             @RequestParam(defaultValue = "7") int days,
                                             @RequestParam(defaultValue = "ALL") String source,
                                             @RequestParam(required = false) Long userId,
+                                            @RequestParam(defaultValue = "100") int recordLimit,
+                                            @RequestParam(defaultValue = "0") int recordOffset,
                                             AuthPrincipal me) {
-        return monitoringService.getSensorDetail(type, days, source, userId, me);
+        return monitoringService.getSensorDetail(type, days, source, userId, recordLimit, recordOffset, me);
     }
 
     @GetMapping("/report")

@@ -1,3 +1,4 @@
+
 package com.nganu.delivery_dash;
 
 import com.jayway.jsonpath.JsonPath;
@@ -141,7 +142,18 @@ class IotControlRoomIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.latestValue").value(67.5))
                 .andExpect(jsonPath("$.stats.count").value(2))
-                .andExpect(jsonPath("$.coverage.isPartial").value(true));
+                .andExpect(jsonPath("$.coverage.isPartial").value(true))
+                .andExpect(jsonPath("$.recordTotal").value(2))
+                .andExpect(jsonPath("$.recordLimit").value(100))
+                .andExpect(jsonPath("$.recordOffset").value(0));
+
+        mvc.perform(get("/api/iot/sensors/weight?days=30&recordLimit=1&recordOffset=1")
+                        .header("Authorization", bearer(ogiToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.records", hasSize(1)))
+                .andExpect(jsonPath("$.recordTotal").value(2))
+                .andExpect(jsonPath("$.recordLimit").value(1))
+                .andExpect(jsonPath("$.recordOffset").value(1));
 
         mvc.perform(get("/api/iot/report?days=7").header("Authorization", bearer(sitiToken)))
                 .andExpect(status().isOk())
