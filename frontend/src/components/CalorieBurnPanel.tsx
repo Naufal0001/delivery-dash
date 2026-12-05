@@ -11,8 +11,6 @@ export function CalorieBurnPanel({
   calories,
   caloriesPerMinute,
   elapsedSeconds,
-  avgBpm,
-  avgRpm,
   history,
   lastSession,
 }: {
@@ -20,8 +18,6 @@ export function CalorieBurnPanel({
   calories: number | null;
   caloriesPerMinute: number | null;
   elapsedSeconds: number;
-  avgBpm: number | null;
-  avgRpm: number | null;
   history: LiveChartPoint[];
   lastSession: SessionSummary | null;
 }) {
@@ -39,8 +35,6 @@ export function CalorieBurnPanel({
         lastSession.caloriesKcal !== null
       ? lastSession.caloriesKcal / (lastSession.durationSec / 60)
       : null;
-  const displayBpm = active ? avgBpm : (lastSession?.avgBpm ?? null);
-  const displayRpm = active ? avgRpm : (lastSession?.avgRpm ?? null);
 
   const subtitle = active
     ? "Estimasi berjalan dari rata-rata BPM, RPM, dan profil pengguna."
@@ -50,7 +44,7 @@ export function CalorieBurnPanel({
 
   return (
     <section
-      className="panel calorie-panel"
+      className="panel calorie-panel dashboard-split__panel"
       aria-labelledby="calorie-panel-title"
     >
       <div className="calorie-panel__head">
@@ -98,22 +92,6 @@ export function CalorieBurnPanel({
         <div>
           <span>Durasi</span>
           <strong>{formatStopwatch(displayElapsed)}</strong>
-        </div>
-        <div>
-          <span>Rata-rata BPM</span>
-          <strong>
-            {displayBpm !== null
-              ? `${formatNumber(displayBpm, "", 0)} BPM`
-              : "--"}
-          </strong>
-        </div>
-        <div>
-          <span>Rata-rata RPM</span>
-          <strong>
-            {displayRpm !== null
-              ? `${formatNumber(displayRpm, "", 0)} RPM`
-              : "--"}
-          </strong>
         </div>
       </div>
 

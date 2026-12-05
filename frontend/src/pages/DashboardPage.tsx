@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalorieBurnPanel } from "../components/CalorieBurnPanel";
+import { HeartRatePanel } from "../components/HeartRatePanel";
 import { Icon } from "../components/Icon";
 import { RecentActivity } from "../components/RecentActivity";
 import { SessionCard } from "../components/SessionCard";
@@ -40,10 +41,12 @@ export function DashboardPage({
   const [now, setNow] = useState(() => Date.now());
   const [liveData, setLiveData] = useState<LiveTelemetry | null>(null);
   const [calorieHistory, setCalorieHistory] = useState<LiveChartPoint[]>([]);
+  const [bpmHistory, setBpmHistory] = useState<LiveChartPoint[]>([]);
 
-  // Grafik kalori selalu mulai dari nol setiap sesi baru.
+  // Grafik kalori & BPM selalu mulai dari nol setiap sesi baru.
   useEffect(() => {
     setCalorieHistory([]);
+    setBpmHistory([]);
   }, [activeSessionId]);
 
   // Stopwatch: selalu dihitung dari startTime server, jadi tetap benar setelah refresh
@@ -71,6 +74,19 @@ export function DashboardPage({
           const label = formatClock(new Date().toISOString());
           setCalorieHistory((current) => {
             const point = { label, value: kcal };
+            const last = current[current.length - 1];
+            const next =
+              last && last.label === label
+                ? [...current.slice(0, -1), point]
+                : [...current, point];
+            return next.slice(-120);
+          });
+        }
+        const bpmNow = data.bpm;
+        if (typeof bpmNow === "number") {
+          const label = formatClock(new Date().toISOString());
+          setBpmHistory((current) => {
+            const point = { label, value: bpmNow };
             const last = current[current.length - 1];
             const next =
               last && last.label === label
@@ -112,8 +128,6 @@ export function DashboardPage({
         ? liveCalories / (elapsedSeconds / 60)
         : null))
     : null;
-  const liveAvgBpm = sessionActive ? (liveData?.avgBpm ?? null) : null;
-  const liveAvgRpm = sessionActive ? (liveData?.avgRpm ?? null) : null;
 
   const statistics: Array<{
     label: string;
@@ -153,13 +167,6 @@ export function DashboardPage({
           ? "Last session duration"
           : "Starts with your workout",
     },
-    {
-      label: "Heart Rate",
-      value: hasBpm ? String(liveData!.bpm) : "--",
-      unit: "BPM",
-      icon: "heart",
-      detail: hasBpm ? "Live from sensor" : "Waiting for IoT data",
-    },
   ];
 
   return (
@@ -176,7 +183,7 @@ export function DashboardPage({
               : "IoT values appear when available"}
           </span>
         </div>
-        <div className="stats-grid">
+        <div className="stats-grid stats-grid--center">
           {statistics.map((stat) => (
             <StatCard {...stat} key={stat.label} />
           ))}
@@ -202,16 +209,21 @@ export function DashboardPage({
         </button>
       </section>
 
-      <CalorieBurnPanel
-        active={sessionActive}
-        avgBpm={liveAvgBpm}
-        avgRpm={liveAvgRpm}
-        calories={liveCalories}
-        caloriesPerMinute={liveCaloriesPerMinute}
-        elapsedSeconds={elapsedSeconds}
-        history={calorieHistory}
-        lastSession={latestSession}
-      />
+      <div className="dashboard-split">
+        <CalorieBurnPanel
+          active={sessionActive}
+          calories={liveCalories}
+          caloriesPerMinute={liveCaloriesPerMinute}
+          elapsedSeconds={elapsedSeconds}
+          history={calorieHistory}
+          lastSession={latestSession}
+        />
+        <HeartRatePanel
+          active={sessionActive}
+          bpm={hasBpm ? liveData!.bpm : null}
+          history={bpmHistory}
+        />
+      </div>
 
       {!sessionActive && latestSession && (
         <section className="panel" aria-labelledby="last-session-chart-title">

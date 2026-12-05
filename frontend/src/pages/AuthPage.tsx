@@ -5,7 +5,6 @@ import {
   claimRfidScanApi,
   fetchLatestRfidScanApi,
   loginManualApi,
-  loginRfidApi,
   saveAuthUser,
 } from "../services/authService";
 import type { AuthUser } from "../types";
@@ -20,23 +19,14 @@ export function AuthPage({
   const [method, setMethod] = useState<"password" | "rfid">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [rfidUid, setRfidUid] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [scanStatus, setScanStatus] = useState("");
-  const rfidInputRef = useRef<HTMLInputElement>(null);
   const lastScanTimeRef = useRef("");
   const claimingRef = useRef(false);
   const loadingRef = useRef(false);
   const onLoginRef = useRef(onLogin);
-
-  // Otomatis fokus ke input RFID saat tab RFID dipilih agar alat reader langsung terbaca
-  useEffect(() => {
-    if (method === "rfid") {
-      rfidInputRef.current?.focus();
-    }
-  }, [method]);
 
   useEffect(() => {
     loadingRef.current = loading;
@@ -111,26 +101,6 @@ export function AuthPage({
       setError(
         err instanceof Error ? err.message : "Terjadi kesalahan saat login.",
       );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const submitRfidLogin = async () => {
-    setError("");
-    if (!rfidUid.trim()) {
-      setError("Tempelkan kartu RFID atau masukkan UID kartu.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const user = await loginRfidApi(rfidUid.trim());
-      saveAuthUser(user);
-      onLogin(user);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Autentikasi RFID gagal.");
-      setRfidUid("");
     } finally {
       setLoading(false);
     }
@@ -226,45 +196,6 @@ export function AuthPage({
                 <h3>Tempelkan Kartu RFID</h3>
                 <p>Dekatkan kartu ke RFID Reader</p>
               </div>
-
-              <label htmlFor="auth-rfid">UID Kartu RFID</label>
-              <input
-                id="auth-rfid"
-                onChange={(e) => {
-                  setRfidUid(e.target.value);
-                  setError("");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !loading) submitRfidLogin();
-                }}
-                placeholder="Contoh: RFID-152024190"
-                ref={rfidInputRef}
-                type="text"
-                value={rfidUid}
-              />
-
-              {error && (
-                <p className="auth-message auth-message--error" role="alert">
-                  {error}
-                </p>
-              )}
-
-              <button
-                className="primary-button auth-submit"
-                disabled={loading}
-                onClick={submitRfidLogin}
-                type="button"
-              >
-                {loading ? (
-                  <span className="button-spinner" />
-                ) : (
-                  <Icon name="rfid" size={18} />
-                )}
-                <span>
-                  {loading ? "Memverifikasi RFID…" : "Masuk dengan RFID"}
-                </span>
-                {!loading && <Icon name="chevron" size={17} />}
-              </button>
             </div>
           ) : (
             <div className="auth-form">
