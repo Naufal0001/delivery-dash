@@ -1,4 +1,4 @@
-import type { AuthUser } from '../types'
+import type { AuthUser, RfidScan } from '../types'
 import { apiFetch } from './apiClient'
 
 export { clearAuthUser, getSavedAuthUser, saveAuthUser } from './apiClient'
@@ -16,5 +16,17 @@ export function loginRfidApi(rfidUid: string): Promise<AuthUser> {
     method: 'POST',
     auth: false,
     body: JSON.stringify({ rfidUid }),
+  })
+}
+
+export function fetchLatestRfidScanApi(after = 0): Promise<RfidScan | null> {
+  return apiFetch<RfidScan | null>(`/auth/rfid/latest?after=${after}`, { auth: false })
+}
+
+export function claimRfidScanApi(scanId: number): Promise<AuthUser> {
+  return apiFetch<AuthUser>('/auth/rfid/claim', {
+    method: 'POST',
+    auth: false,
+    body: JSON.stringify({ scanId }),
   })
 }

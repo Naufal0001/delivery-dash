@@ -8,12 +8,14 @@ export function RecentActivity({ session }: { session: SessionSummary | null }) 
         ['Start time', formatSessionDate(session.startTime)],
         ['Duration', formatStopwatch(session.durationSec ?? 0)],
         ['Average heart rate', formatNumber(session.avgBpm, 'BPM')],
+        ['Average weight', formatNumber(session.avgWeightKg ?? session.weightKg, 'kg')],
         ['Estimated calories burned', formatNumber(session.caloriesKcal, 'kcal')],
       ]
     : [
         ['Start time', '--'],
         ['Duration', '--'],
         ['Average heart rate', '--'],
+        ['Average weight', '--'],
         ['Estimated calories burned', '--'],
       ]
 

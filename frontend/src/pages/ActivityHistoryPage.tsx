@@ -129,6 +129,16 @@ export function ActivityHistoryPage({
                           </dd>
                         </div>
                         <div>
+                          <dt>Weight profil</dt>
+                          <dd>{formatNumber(session.weightKg, 'kg')}</dd>
+                        </div>
+                        <div>
+                          <dt>Weight sensor rata-rata / maks</dt>
+                          <dd>
+                            {formatNumber(session.avgWeightKg, 'kg')} / {formatNumber(session.maxWeightKg, 'kg')}
+                          </dd>
+                        </div>
+                        <div>
                           <dt>Skor game</dt>
                           <dd>{formatNumber(session.totalScore)}</dd>
                         </div>

@@ -5,9 +5,11 @@ import com.nganu.delivery_dash.dto.response.SessionSummaryResponse;
 import com.nganu.delivery_dash.entity.Session;
 import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.repository.SensorLogRepository;
+import com.nganu.delivery_dash.repository.SensorLogRepository.SensorStats;
 import com.nganu.delivery_dash.repository.SessionRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
 import com.nganu.delivery_dash.security.AuthPrincipal;
+import com.nganu.delivery_dash.service.CalorieService;
 import com.nganu.delivery_dash.service.GameApiService;
 import com.nganu.delivery_dash.service.SessionService;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +43,7 @@ public class SessionController {
     private final SensorLogRepository sensorLogRepository;
     private final SessionService sessionService;
     private final GameApiService gameApiService;
+    private final CalorieService calorieService;
 
     // Tanpa @Transactional: kunci di SessionService harus dilepas SETELAH data commit
     @PostMapping("/start")
@@ -67,7 +72,7 @@ public class SessionController {
     public Map<String, Object> activeSession(AuthPrincipal me) {
         Map<String, Object> response = new LinkedHashMap<>();
         SessionSummaryResponse active = me.isUser()
-                ? sessionService.findActiveForUser(me.id()).map(SessionSummaryResponse::from).orElse(null)
+                ? sessionService.findActiveForUser(me.id()).map(sessionService::buildLiveSummary).orElse(null)
                 : null;
         response.put("active", active != null);
         response.put("session", active);
@@ -94,17 +99,20 @@ public class SessionController {
 
     @GetMapping("/{sessionId}/latest")
     public Map<String, Object> getLatestTelemetry(@PathVariable Long sessionId, AuthPrincipal me) {
-        requireAccess(sessionId, me);
+        Session session = requireAccess(sessionId, me);
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("totalPoints", sensorLogRepository.countBySession_SessionId(sessionId));
+        response.put("caloriesKcal", liveCaloriesKcal(session));
         sensorLogRepository.findFirstBySession_SessionIdOrderByRecordedAtDescLogIdDesc(sessionId)
                 .ifPresentOrElse(latest -> {
                     response.put("bpm", latest.getBpm());
                     response.put("rpm", latest.getRpm());
+                    response.put("weightKg", latest.getWeightKg());
                     response.put("recordedAt", latest.getRecordedAt());
                 }, () -> {
                     response.put("bpm", null);
                     response.put("rpm", null);
+                    response.put("weightKg", null);
                     response.put("recordedAt", null);
                 });
         return response;
@@ -117,12 +125,26 @@ public class SessionController {
     }
 
     /** Hanya pemilik sesi atau admin. */
-    private void requireAccess(Long sessionId, AuthPrincipal me) {
-        Long ownerId = sessionRepository.findById(sessionId)
-                .map(s -> s.getUser().getUserId())
+    private Session requireAccess(Long sessionId, AuthPrincipal me) {
+        Session session = sessionRepository.findByIdWithUser(sessionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sesi tidak ditemukan"));
-        if (!me.isAdmin() && !ownerId.equals(me.id())) {
+        if (!me.isAdmin() && !session.getUser().getUserId().equals(me.id())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Sesi ini bukan milik Anda");
         }
+        return session;
+    }
+
+    /** Estimasi kalori berjalan: rumus sama dengan rekap akhir, dievaluasi pada durasi saat ini. */
+    private double liveCaloriesKcal(Session session) {
+        long elapsed = Math.max(0, Duration.between(session.getStartTime(), LocalDateTime.now()).getSeconds());
+        int durationSec = (int) Math.min(Integer.MAX_VALUE, elapsed);
+        SensorStats st = sensorLogRepository.statsForSession(session.getSessionId());
+        Double avgBpm = st == null || st.getAvgBpm() == null ? null : round1(st.getAvgBpm());
+        Double avgRpm = st == null || st.getAvgRpm() == null ? null : round1(st.getAvgRpm());
+        return calorieService.estimate(session.getUser(), session.getWeightKg(), avgBpm, avgRpm, durationSec);
+    }
+
+    private static double round1(double v) {
+        return Math.round(v * 10.0) / 10.0;
     }
 }

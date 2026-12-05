@@ -1,6 +1,8 @@
 package com.nganu.delivery_dash.repository;
 
 import com.nganu.delivery_dash.entity.SensorLog;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,6 +19,8 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
         Integer getMaxBpm();
         Double getAvgRpm();
         Double getMaxRpm();
+        Double getAvgWeightKg();
+        Double getMaxWeightKg();
         Long getPoints();
     }
 
@@ -30,7 +34,9 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
 
     @Query("""
             select avg(l.bpm) as avgBpm, max(l.bpm) as maxBpm,
-                   avg(l.rpm) as avgRpm, max(l.rpm) as maxRpm, count(l) as points
+                   avg(l.rpm) as avgRpm, max(l.rpm) as maxRpm,
+                   avg(l.weightKg) as avgWeightKg, max(l.weightKg) as maxWeightKg,
+                   count(l) as points
             from SensorLog l where l.session.sessionId = :sessionId
             """)
     SensorStats statsForSession(@Param("sessionId") Long sessionId);
@@ -38,4 +44,57 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
     // Waktu pembacaan valid terakhir (kosong jika belum pernah ada)
     @Query("select max(l.recordedAt) from SensorLog l where l.session.sessionId = :sessionId and l.isValid = true")
     Optional<LocalDateTime> findLastValidAt(@Param("sessionId") Long sessionId);
+
+    @Query("""
+            select l from SensorLog l
+            left join fetch l.user u
+            left join fetch l.session s
+            left join fetch s.user su
+            where l.recordedAt >= :since
+              and (:userId is null or u.userId = :userId or su.userId = :userId)
+              and (:dataSource is null or l.dataSource = :dataSource)
+            order by l.recordedAt asc, l.logId asc
+            """)
+    List<SensorLog> findForPeriod(@Param("since") LocalDateTime since,
+                                  @Param("userId") Long userId,
+                                  @Param("dataSource") String dataSource);
+
+    @EntityGraph(attributePaths = {"user", "session", "session.user"})
+    @Query("""
+            select l from SensorLog l
+            left join l.user u
+            left join l.session s
+            left join s.user su
+            where (:userId is null or u.userId = :userId or su.userId = :userId)
+              and (:dataSource is null or l.dataSource = :dataSource)
+            order by l.recordedAt desc, l.logId desc
+            """)
+    List<SensorLog> findRecentScoped(@Param("userId") Long userId,
+                                     @Param("dataSource") String dataSource,
+                                     Pageable pageable);
+
+    @Query("""
+            select min(l.recordedAt) from SensorLog l
+            left join l.user u
+            left join l.session s
+            left join s.user su
+            where (:userId is null or u.userId = :userId or su.userId = :userId)
+              and (:dataSource is null or l.dataSource = :dataSource)
+            """)
+    Optional<LocalDateTime> findEarliestRecordedAt(@Param("userId") Long userId,
+                                                     @Param("dataSource") String dataSource);
+
+    @Query("""
+            select count(l) > 0 from SensorLog l
+            where l.deviceId = :deviceId
+              and l.recordedAt = :recordedAt
+              and (
+                (:sensorType = 'bpm' and l.bpm is not null) or
+                (:sensorType = 'rpm' and l.rpm is not null) or
+                (:sensorType = 'weight' and l.weightKg is not null)
+              )
+            """)
+    boolean existsDuplicate(@Param("deviceId") String deviceId,
+                            @Param("recordedAt") LocalDateTime recordedAt,
+                            @Param("sensorType") String sensorType);
 }

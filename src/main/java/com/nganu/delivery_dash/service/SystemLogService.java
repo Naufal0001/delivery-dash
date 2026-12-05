@@ -20,6 +20,11 @@ public class SystemLogService {
     public static final String MASTER_STATUS = "MASTER_STATUS";
     public static final String TELEMETRY_INVALID = "TELEMETRY_INVALID";
     public static final String SESSION_ABANDONED = "SESSION_ABANDONED";
+    public static final String RFID_ASSIGN = "RFID_ASSIGN";
+    public static final String RFID_CLEAR = "RFID_CLEAR";
+    public static final String CONTROL_COMMAND = "CONTROL_COMMAND";
+    public static final String CONTROL_AUTO = "CONTROL_AUTO";
+    public static final String DATA_IMPORT = "DATA_IMPORT";
 
     private final SystemLogRepository systemLogRepository;
 

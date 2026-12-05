@@ -9,6 +9,18 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
         <path d="M5 5.5a9 9 0 1 1-1 11" opacity=".35" />
       </>
     ),
+    alert: (
+      <>
+        <path d="M12 3 2.8 19a1.5 1.5 0 0 0 1.3 2.2h15.8A1.5 1.5 0 0 0 21.2 19L12 3Z" />
+        <path d="M12 9v5M12 17.5h.01" />
+      </>
+    ),
+    bell: (
+      <>
+        <path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z" />
+        <path d="M10 19a2 2 0 0 0 4 0" />
+      </>
+    ),
     bike: (
       <>
         <circle cx="5.5" cy="16.5" r="3.5" />
@@ -30,6 +42,14 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
     ),
     chevron: <path d="m9 18 6-6-6-6" />,
     close: <path d="M6 6l12 12M18 6 6 18" />,
+    control: (
+      <>
+        <path d="M4 7h10M18 7h2M4 17h4M12 17h8M4 12h16" />
+        <circle cx="16" cy="7" r="2" />
+        <circle cx="10" cy="17" r="2" />
+        <circle cx="8" cy="12" r="2" />
+      </>
+    ),
     dashboard: (
       <>
         <rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -43,6 +63,11 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
         <circle cx="6" cy="18" r="2" />
         <circle cx="18" cy="6" r="2" />
         <path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5" />
+      </>
+    ),
+    download: (
+      <>
+        <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
       </>
     ),
     flame: (
@@ -63,10 +88,22 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       </>
     ),
     menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+    pdf: (
+      <>
+        <path d="M6 3h8l5 5v12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4.5A1.5 1.5 0 0 1 6.5 3Z" />
+        <path d="M14 3v5h5M8.5 13.5h7M8.5 17h4.5" />
+      </>
+    ),
     profile: (
       <>
         <circle cx="12" cy="8" r="4" />
         <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+      </>
+    ),
+    report: (
+      <>
+        <rect x="4" y="3" width="16" height="18" rx="2" />
+        <path d="M8 17v-5M12 17V8M16 17v-3" />
       </>
     ),
     rfid: (
@@ -80,10 +117,26 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
         <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
       </>
     ),
+    shield: (
+      <>
+        <path d="M12 3 4.5 6.5v5.3c0 4.6 3.1 8.5 7.5 9.7 4.4-1.2 7.5-5.1 7.5-9.7V6.5L12 3Z" />
+        <path d="m9.5 12 1.8 1.8 3.5-3.6" />
+      </>
+    ),
+    sliders: (
+      <>
+        <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+      </>
+    ),
     time: (
       <>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" />
+      </>
+    ),
+    upload: (
+      <>
+        <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14" />
       </>
     ),
     weight: (

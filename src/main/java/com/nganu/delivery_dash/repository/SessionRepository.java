@@ -25,6 +25,10 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     @Query("select s from Session s join fetch s.user where s.sessionId = :id")
     Optional<Session> findByIdForUpdate(@Param("id") Long id);
 
+    // Sesi beserta user-nya (join fetch: user bisa dibaca di luar transaksi)
+    @Query("select s from Session s join fetch s.user where s.sessionId = :id")
+    Optional<Session> findByIdWithUser(@Param("id") Long id);
+
     @EntityGraph(attributePaths = "user")
     Optional<Session> findFirstByUser_UserIdAndStatusOrderByStartTimeDesc(Long userId, String status);
 

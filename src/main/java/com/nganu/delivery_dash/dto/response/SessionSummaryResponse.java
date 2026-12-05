@@ -18,10 +18,13 @@ public class SessionSummaryResponse {
     private LocalDateTime endTime;
     private Integer durationSec;
     private Double distanceM;
+    private Double weightKg;
     private Double avgBpm;
     private Integer maxBpm;
     private Double avgRpm;
     private Double maxRpm;
+    private Double avgWeightKg;
+    private Double maxWeightKg;
     private Double caloriesKcal;
     private Integer totalScore;
 
@@ -35,10 +38,13 @@ public class SessionSummaryResponse {
                 .endTime(s.getEndTime())
                 .durationSec(s.getDurationSec())
                 .distanceM(s.getDistanceM())
+                .weightKg(s.getWeightKg())
                 .avgBpm(s.getAvgBpm())
                 .maxBpm(s.getMaxBpm())
                 .avgRpm(s.getAvgRpm())
                 .maxRpm(s.getMaxRpm())
+                .avgWeightKg(s.getAvgWeightKg())
+                .maxWeightKg(s.getMaxWeightKg())
                 .caloriesKcal(s.getCaloriesKcal())
                 .totalScore(s.getTotalScore())
                 .build();

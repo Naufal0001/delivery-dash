@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Locale;
 import java.util.Optional;
 
 @Slf4j
@@ -71,6 +72,20 @@ public class AuthService {
             return buildAdminLoginResponse(admin, "Login RFID Admin berhasil");
         }
 
+        User user = userRepository.findByRfidUid(uid)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kartu RFID tidak terdaftar"));
+        ensureActive(user.getIsActive(), "Akun pengguna tidak aktif");
+        return buildUserLoginResponse(user, "Login RFID berhasil");
+    }
+
+    /**
+     * Login RFID otomatis dari scan MQTT. Hanya untuk user; admin tetap login manual.
+     */
+    public LoginResponse loginWithRfidUidForUser(String rawUid) {
+        String uid = rawUid == null ? "" : rawUid.trim().toUpperCase(Locale.ROOT);
+        if (uid.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Kartu RFID tidak terdaftar");
+        }
         User user = userRepository.findByRfidUid(uid)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kartu RFID tidak terdaftar"));
         ensureActive(user.getIsActive(), "Akun pengguna tidak aktif");

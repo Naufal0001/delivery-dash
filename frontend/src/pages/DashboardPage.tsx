@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import { RecentActivity } from '../components/RecentActivity'
 import { SessionCard } from '../components/SessionCard'
 import { StatCard } from '../components/StatCard'
 import { fetchLatestTelemetryApi, type LiveTelemetry } from '../services/sessionService'
 import type { IconName, SessionSummary, UserProfile } from '../types'
-import { formatStopwatch, rpmToKmh } from '../utils/formatters'
+import { formatNumber, formatStopwatch, rpmToKmh } from '../utils/formatters'
 
 const POLL_INTERVAL_MS = 2000
 
@@ -65,6 +66,10 @@ export function DashboardPage({
 
   const hasRpm = sessionActive && liveData?.rpm !== null && liveData?.rpm !== undefined
   const hasBpm = sessionActive && liveData?.bpm !== null && liveData?.bpm !== undefined
+  const hasWeight = sessionActive && liveData?.weightKg !== null && liveData?.weightKg !== undefined
+  const liveCalories = sessionActive
+    ? liveData?.caloriesKcal ?? null
+    : latestSession?.caloriesKcal ?? null
 
   const statistics: Array<{
     label: string
@@ -75,16 +80,20 @@ export function DashboardPage({
   }> = [
     {
       label: 'Weight',
-      value: profile.weight || '--',
+      value: hasWeight ? formatNumber(liveData!.weightKg) : (profile.weight || '--'),
       unit: 'kg',
       icon: 'weight',
-      detail: profile.weight ? 'From your profile' : 'Add weight in profile',
+      detail: hasWeight
+        ? 'Live from sensor'
+        : profile.weight
+          ? 'From your profile'
+          : 'Add weight in profile',
     },
     {
       label: 'Speed',
       value: hasRpm ? rpmToKmh(liveData!.rpm!).toFixed(1) : '--',
       unit: 'km/h',
-      icon: 'activity',
+      icon: 'distance',
       detail: hasRpm ? `${liveData!.rpm} RPM live` : 'Waiting for IoT data',
     },
     {
@@ -107,13 +116,16 @@ export function DashboardPage({
     },
     {
       label: 'Calories Burned',
-      value:
-        latestSession?.caloriesKcal !== null && latestSession?.caloriesKcal !== undefined
-          ? String(latestSession.caloriesKcal)
-          : '--',
+      value: liveCalories !== null && liveCalories !== undefined ? formatNumber(liveCalories) : '--',
       unit: 'kcal',
       icon: 'flame',
-      detail: latestSession ? 'Last completed session' : 'No workout data',
+      detail: sessionActive
+        ? hasBpm || hasRpm
+          ? 'Live estimate from session data'
+          : 'Waiting for IoT data'
+        : latestSession
+          ? 'Last completed session'
+          : 'No workout data',
     },
   ]
 
@@ -145,6 +157,24 @@ export function DashboardPage({
           {busy ? <span className="button-spinner" /> : <Icon name={sessionActive ? 'close' : 'bike'} size={19} />}
           <span>{busy ? 'Memproses…' : sessionActive ? 'Stop Session' : 'Start Workout'}</span>
         </button>
+      </section>
+
+      <section aria-label="Detail Monitoring">
+        <p className="section-kicker">Detail Monitoring</p>
+        <div className="dashboard-quicklinks">
+          <Link className="cr-detail-link" to="/sensor/bpm">
+            Sensor BPM →
+          </Link>
+          <Link className="cr-detail-link" to="/sensor/rpm">
+            Sensor RPM →
+          </Link>
+          <Link className="cr-detail-link" to="/sensor/weight">
+            Sensor Weight →
+          </Link>
+          <Link className="cr-detail-link" to="/report">
+            Laporan Saya →
+          </Link>
+        </div>
       </section>
 
       <SessionCard active={sessionActive} />

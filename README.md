@@ -5,13 +5,17 @@ Aplikasi monitoring aktivitas bersepeda statis yang terintegrasi dengan sensor I
 ## Arsitektur Singkat
 
 ```text
-Sensor Sepeda (ESP) ──(MQTT)──▶ Spring Boot (:8080) ◀──▶ MySQL (delivery_dash)
-                                      ▲
-                      ┌───────────────┴───────────────┐
-              REST API (/api/game/*)          REST API (/api/auth, /sessions, /users, /admin)
-                      │                               │
-                 Game Unity                   Web Dashboard React (:5173)
+Sensor + RFID Reader (ESP) ──(MQTT)──▶ Spring Boot (:8080) ◀──▶ MySQL (delivery_dash)
+                                              ▲
+                              ┌───────────────┴───────────────┐
+                      REST API (/api/game/*)          REST API (/api/auth, /sessions, /users, /admin)
+                              │                               │
+                         Game Unity                   Web Dashboard React (:5173)
 ```
+
+RFID reader (ESP32 + RC522) mengirim event ke topic MQTT yang sama dengan telemetry
+(`itenas/d11/deliverydash/telemetry`) dalam bentuk payload RFID-only, sehingga tidak
+perlu topic baru. Firmware ada di `firmware/rfid_reader/`.
 
 - **Backend**: Java 21, Spring Boot 4, Spring Data JPA, Eclipse Paho MQTT, BCrypt (`spring-security-crypto`), dan token HMAC-SHA256 stateless.
 - **Frontend**: React 19, TypeScript, Vite.
@@ -59,6 +63,16 @@ Test berjalan memakai H2 in-memory sehingga tidak memerlukan server MySQL yang m
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*,http://192.168.*.*:*` | Pola origin browser yang diizinkan (dipisah koma) |
 | `APP_TIMEZONE` | `Asia/Jakarta` | Zona waktu aplikasi & serialisasi JSON |
 | `SHOW_SQL` | `false` | Tampilkan query SQL Hibernate di log (`true`/`false`) |
+| `MQTT_ENABLED` | `true` | Aktifkan koneksi MQTT |
+| `MQTT_BROKER` | `tcp://broker.hivemq.com:1883` | Alamat broker MQTT |
+| `MQTT_TOPIC_DATA` | `itenas/d11/deliverydash/telemetry` | Topic telemetry + event RFID |
+| `MQTT_TOPIC_STATUS` | `itenas/d11/deliverydash/status` | Topic status master |
+| `MQTT_TOPIC_RFID` | *(kosong)* | Topic RFID terpisah (opsional; kosong = tidak dipakai) |
+| `MQTT_RFID_FIELD` | `rfidUid` | Nama field UID di payload JSON |
+| `MQTT_RFID_SECRET` | *(kosong)* | Jika diisi, payload RFID wajib menyertakan `secret` yang sama |
+| `MQTT_QOS_DATA` | `1` | QoS subscription topic telemetry |
+| `RFID_SCAN_TTL_SECONDS` | `60` | Masa berlaku scan untuk di-claim |
+| `RFID_SCAN_DEBOUNCE_SECONDS` | `3` | UID sama dalam rentang ini diabaikan |
 
 ## Akun Bawaan (Seeder)
 
@@ -79,7 +93,9 @@ Authorization: Bearer <token>
 
 ### Tanpa Token (Publik / Perangkat & Game)
 - `POST /api/auth/login` — Login manual satu pintu (User/Admin) dengan email & password, mengembalikan token.
-- `POST /api/auth/rfid` — Login dashboard via RFID UID.
+- `POST /api/auth/rfid` — Login dashboard via RFID UID (fallback manual).
+- `GET /api/auth/rfid/latest?after=0` — Scan RFID terbaru untuk halaman login (tanpa UID, `204` jika tidak ada).
+- `POST /api/auth/rfid/claim` — Tukar `scanId` menjadi token login user (sekali pakai, `409` jika sudah dipakai/kedaluwarsa).
 - `POST /api/game/auth` — Autentikasi RFID dari Unity dan memulai/melanjutkan sesi aktif.
 - `POST /api/game/session/{id}/end` — Mengakhiri sesi dari Unity beserta ringkasan & `deliveries`.
 - `GET /api/game/session/{id}/chart` — Mengambil data grafik BPM & RPM sesi.
@@ -87,10 +103,10 @@ Authorization: Bearer <token>
 
 ### Token USER (`/api/sessions/**`, `/api/users/**`)
 - `POST /api/sessions/start` — Memulai sesi baru atau melanjutkan sesi aktif milik user sendiri (`409 Conflict` jika sepeda dipakai user lain).
-- `GET /api/sessions/active` — Cek sesi aktif milik user yang login (untuk memulihkan sesi setelah refresh).
+- `GET /api/sessions/active` — Cek sesi aktif milik user yang login (rekap live BPM, RPM, dan Weight).
 - `GET /api/sessions/history?limit=50` — Riwayat sesi user yang sudah selesai/ditutup otomatis.
-- `POST /api/sessions/{id}/stop` — Mengakhiri sesi aktif dan menghitung statistik + estimasi kalori (Keytel/MET).
-- `GET /api/sessions/{id}/latest` — Data sensor BPM & RPM terbaru serta jumlah titik data sesi.
+- `POST /api/sessions/{id}/stop` — Mengakhiri sesi aktif dan menghitung statistik BPM/RPM/Weight + estimasi kalori (Keytel/MET).
+- `GET /api/sessions/{id}/latest` — Data sensor terbaru (BPM, RPM, Weight), estimasi kalori live, dan jumlah titik data sesi.
 - `GET /api/sessions/{id}/chart` — Data grafik BPM & RPM sesi milik user.
 - `GET /api/users/me` — Mengambil profil user yang login.
 - `PUT /api/users/me` — Memperbarui data profil (nama, tanggal lahir, gender, berat, tinggi).
@@ -98,11 +114,45 @@ Authorization: Bearer <token>
 
 ### Token ADMIN (`/api/admin/**`)
 - `GET /api/admin/overview` — Ringkasan total user, sesi, sesi aktif saat ini, dan status MQTT.
-- `GET /api/admin/users` — Daftar seluruh akun user.
+- `GET /api/admin/users` — Daftar seluruh akun user (termasuk `rfidUid`).
 - `PUT /api/admin/users/{id}/active` — Mengaktifkan / menonaktifkan akun user (`{"isActive": true|false}`).
+- `GET /api/admin/rfid/latest?after=0` — Scan RFID terbaru untuk mode daftar kartu (UID lengkap, `204` jika tidak ada).
+- `PUT /api/admin/users/{id}/rfid` — Daftarkan / ganti kartu RFID user (`{"rfidUid": "A1B2C3D4"}`).
+- `DELETE /api/admin/users/{id}/rfid` — Lepas kartu RFID dari user.
 - `GET /api/admin/sessions?limit=50` — Daftar seluruh sesi terbaru.
 - `POST /api/admin/sessions/{id}/stop` — Mengakhiri sesi aktif secara paksa.
 - `GET /api/admin/system-logs?limit=50` — Log kejadian sistem (putus MQTT, telemetri tidak valid, sesi ditinggalkan).
+
+## Login RFID (ESP32 + RC522)
+
+Alur:
+
+1. Admin membuka **Admin Panel → Users → Daftarkan/Ganti RFID**.
+2. Kartu ditempel ke reader; UID muncul otomatis di panel.
+3. Admin klik **Simpan** (`PUT /api/admin/users/{id}/rfid`).
+4. Di halaman login, cukup tempel kartu — halaman polling scan dan langsung login tanpa perlu membuka tab RFID.
+5. Scan hanya bisa dipakai sekali dan kedaluwarsa setelah 60 detik.
+
+Payload dari firmware ke topic telemetry:
+
+```json
+{"rfidUid":"A1B2C3D4","secret":"RAHASIA_KAMU"}
+```
+
+Backend membedakan tiga jenis pesan pada topic yang sama:
+
+| Isi payload | Aksi |
+|---|---|
+| Ada `rfidUid`, tanpa `bpm`/`rpm` | Rekam scan RFID, tidak disimpan sebagai log sensor |
+| Ada `rfidUid` + `bpm`/`rpm` | Rekam scan + simpan telemetry |
+| Hanya `bpm`/`rpm` | Telemetry seperti biasa |
+
+Catatan:
+- Auto-login RFID hanya untuk **user**; admin tetap login dengan email & password.
+- UID disamarkan di log dan `/api/mqtt/status`.
+- Jika `MQTT_RFID_SECRET` diisi, payload RFID tanpa `secret` yang cocok akan diabaikan.
+- Broker HiveMQ publik: gunakan secret dan jangan mengekspos backend ke internet.
+- Firmware lengkap + wiring ada di [`firmware/README.md`](firmware/README.md).
 
 ## Catatan Penting
 - **Endpoint `/api/game/*` untuk Unity sengaja dibiarkan tanpa token** agar kompatibel dengan klien game yang ada saat ini.
