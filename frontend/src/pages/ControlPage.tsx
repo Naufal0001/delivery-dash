@@ -240,7 +240,7 @@ export function ControlPage() {
                 type="button"
               >
                 <Icon name="bell" size={18} />
-                <span>{busyCmd ? "Mengirim…" : "Nyalakan Buzzer (ON)"}</span>
+                <span>{busyCmd ? "Mengirim…" : "Nyalakan Buzzer"}</span>
               </button>
               <button
                 className="primary-button"
@@ -249,7 +249,7 @@ export function ControlPage() {
                 type="button"
               >
                 <Icon name="shield" size={18} />
-                <span>{busyCmd ? "Mengirim…" : "Matikan Buzzer (OFF)"}</span>
+                <span>{busyCmd ? "Mengirim…" : "Matikan Buzzer"}</span>
               </button>
             </div>
           </div>

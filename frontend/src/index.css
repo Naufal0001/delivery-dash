@@ -2683,8 +2683,23 @@ main {
 
 .cr-cctv-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: stretch;
   gap: 18px;
+}
+
+/* 3 kartu sensor sejajar (2/6 tiap kartu) */
+.cr-tile--sensor {
+  grid-column: span 2;
+}
+
+/* 2 kartu kontrol sejajar 50/50, menutup penuh baris kedua */
+.cr-tile--wide {
+  grid-column: span 3;
+}
+
+.cr-tile--wide .cr-tile__metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .cr-tile {
@@ -2784,6 +2799,7 @@ main {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  margin-top: auto;
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
@@ -2814,6 +2830,37 @@ main {
   font-size: 11px;
   font-weight: 700;
   color: var(--muted);
+}
+
+/* Tablet: 3 kartu sensor tetap sederet, kartu kontrol jadi selebar baris */
+@media (max-width: 1100px) {
+  .cr-cctv-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cr-tile--sensor {
+    grid-column: span 1;
+  }
+
+  .cr-tile--wide {
+    grid-column: span 3;
+  }
+}
+
+/* Mobile: satu kolom penuh */
+@media (max-width: 860px) {
+  .cr-cctv-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cr-tile--sensor,
+  .cr-tile--wide {
+    grid-column: auto;
+  }
+
+  .cr-tile--wide .cr-tile__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .cr-pill {
@@ -2878,6 +2925,32 @@ main {
   border: 1px dashed var(--line);
   color: var(--subtle);
   font-size: 11px;
+}
+
+/* Empty state grafik di kartu Control Room: area tetap "hidup", bukan kotak kosong */
+.cr-tile .sparkline-empty {
+  position: relative;
+  min-height: 104px;
+  background: var(--surface-soft);
+  border-style: dashed;
+}
+
+.cr-tile .sparkline-empty::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 18px;
+  left: 18px;
+  border-top: 1px dashed var(--line);
+}
+
+.cr-tile .sparkline-empty span {
+  position: relative;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .subpage-nav-bar {

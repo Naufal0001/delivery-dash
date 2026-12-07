@@ -226,7 +226,7 @@ export function ControlRoomPage({
         ))}
 
         {/* Panel 4: Controlling Buzzer */}
-        <article className="panel cr-tile">
+        <article className="panel cr-tile cr-tile--wide">
           <div className="cr-tile__head">
             <div className="cr-tile__title">
               <span className="cr-tile__icon">
@@ -278,7 +278,7 @@ export function ControlRoomPage({
         </article>
 
         {/* Panel 5: Pengolahan Data & Laporan */}
-        <article className="panel cr-tile">
+        <article className="panel cr-tile cr-tile--wide">
           <div className="cr-tile__head">
             <div className="cr-tile__title">
               <span className="cr-tile__icon">
@@ -384,7 +384,7 @@ function SensorMonitorTile({ panel }: { panel: OverviewSensorPanel }) {
   const iconName = panel.sensorType === 'bpm' ? 'heart' : panel.sensorType === 'rpm' ? 'activity' : 'weight'
 
   return (
-    <article className="panel cr-tile">
+    <article className="panel cr-tile cr-tile--sensor">
       <div className="cr-tile__head">
         <div className="cr-tile__title">
           <span className="cr-tile__icon">
