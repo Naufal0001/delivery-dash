@@ -32,6 +32,12 @@ public class AuthInterceptor implements HandlerInterceptor {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Sesi login tidak valid atau kedaluwarsa. Silakan login ulang."));
 
+        // Token GAME tidak boleh dipakai untuk endpoint dashboard.
+        if (!principal.isUser() && !principal.isAdmin()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Token game tidak berlaku untuk dashboard. Silakan login ulang.");
+        }
+
         String uri = request.getRequestURI();
         boolean adminOnly = uri.startsWith("/api/admin/")
                 || uri.startsWith("/api/iot/control/")

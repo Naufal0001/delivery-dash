@@ -10,6 +10,7 @@ import com.nganu.delivery_dash.entity.Session;
 import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.repository.SensorLogRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
+import com.nganu.delivery_dash.security.TokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ public class GameApiService {
         private final UserRepository userRepository;
         private final SensorLogRepository sensorLogRepository;
         private final SessionService sessionService;
+        private final TokenService tokenService;
 
         // --- TUGAS 1: AUTENTIKASI RFID ---
         // Tanpa @Transactional: kunci di SessionService harus dilepas SETELAH data commit
@@ -47,6 +49,7 @@ public class GameApiService {
                                 .userId(user.getUserId())
                                 .name(user.getName())
                                 .sessionId(savedSession.getSessionId())
+                                .gameToken(tokenService.issueGame(user.getUserId(), savedSession.getSessionId()))
                                 .message(result.resumed() ? "Sesi sudah aktif, dilanjutkan"
                                                 : "Login berhasil, sesi permainan dimulai")
                                 .build();

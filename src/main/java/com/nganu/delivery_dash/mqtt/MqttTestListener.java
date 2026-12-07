@@ -41,7 +41,7 @@ public class MqttTestListener implements MqttCallbackExtended {
 
     @Value("${mqtt.enabled:true}")
     private boolean enabled;
-    @Value("${mqtt.broker:tcp://broker.hivemq.com:1883}")
+    @Value("${mqtt.broker:tcp://broker.mosquitto.com:1883}")
     private String broker;
     @Value("${mqtt.topic.data:itenas/d11/deliverydash/telemetry}")
     private String topicData;
@@ -64,6 +64,8 @@ public class MqttTestListener implements MqttCallbackExtended {
     private String topicControl;
     @Value("${mqtt.topic.control-ack:itenas/d11/deliverydash/control/ack}")
     private String topicControlAck;
+    @Value("${mqtt.topic.game-event:itenas/d11/deliverydash/game}")
+    private String topicGameEvent;
 
     private final ApplicationEventPublisher eventPublisher;
     private final ExecutorService dbWorker = Executors.newSingleThreadExecutor();
@@ -81,12 +83,17 @@ public class MqttTestListener implements MqttCallbackExtended {
     private volatile Instant lastRfidAt = null;
     private final AtomicLong messageCount = new AtomicLong();
 
+    private volatile String lastGameEvent = null;
+    private volatile Instant lastGameEventAt = null;
+    private final AtomicLong gameEventCount = new AtomicLong();
+
     @PostConstruct
     public void start() {
         topicData = topicData.trim();
         topicStatus = topicStatus.trim();
         topicControl = topicControl.trim();
         topicControlAck = topicControlAck.trim();
+        topicGameEvent = topicGameEvent == null ? "" : topicGameEvent.trim();
         broker = broker.trim();
         topicRfid = topicRfid == null ? "" : topicRfid.trim();
         rfidField = (rfidField == null || rfidField.isBlank()) ? "rfidUid" : rfidField.trim();
@@ -166,6 +173,10 @@ public class MqttTestListener implements MqttCallbackExtended {
             topics.add(topicControlAck);
             qos.add(1);
         }
+        if (!topicGameEvent.isEmpty()) {
+            topics.add(topicGameEvent);
+            qos.add(1);
+        }
 
         String[] topicArr = topics.toArray(new String[0]);
         int[] qosArr = qos.stream().mapToInt(Integer::intValue).toArray();
@@ -215,6 +226,18 @@ public class MqttTestListener implements MqttCallbackExtended {
         if (topicControlAck.equals(topic)) {
             log.info("[mqtt] control ack = {}", text);
             dbWorker.submit(() -> eventPublisher.publishEvent(new MqttControlAckEvent(text)));
+            return;
+        }
+
+        // Event dari game Unity (start/heartbeat/end). Hanya untuk notifikasi/real-time;
+        // autentikasi tetap lewat REST /api/game/pair.
+        if (!topicGameEvent.isEmpty() && topicGameEvent.equals(topic)) {
+            lastGameEvent = truncate(text, 250);
+            lastGameEventAt = Instant.now();
+            gameEventCount.incrementAndGet();
+            log.info("[mqtt] game event = {}", lastGameEvent);
+            dbWorker.submit(() -> systemLogService.record(SystemLogService.GAME_SESSION,
+                    "Game event: " + lastGameEvent));
             return;
         }
 
@@ -329,6 +352,11 @@ public class MqttTestListener implements MqttCallbackExtended {
         return value instanceof Number n && n.doubleValue() > 0;
     }
 
+    private static String truncate(String s, int max) {
+        if (s == null) return null;
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+
     /** Samarkan UID di payload yang ditampilkan lewat /api/mqtt/status. */
     private String sanitizePayload(String text, Map<String, Object> map) {
         if (map == null) {
@@ -341,6 +369,24 @@ public class MqttTestListener implements MqttCallbackExtended {
         String normalized = RfidScanService.normalize(raw);
         String masked = RfidScanService.mask(normalized != null ? normalized : raw.trim().toUpperCase(Locale.ROOT));
         return text.replace("\"" + raw + "\"", "\"" + masked + "\"");
+    }
+
+    /** Mengirim perintah/event ke klien game Unity via MQTT (opsional). */
+    public boolean publishGameEvent(String jsonPayload) {
+        if (!enabled || topicGameEvent.isEmpty() || client == null || !client.isConnected()) {
+            log.warn("[mqtt] gagal publish game event (MQTT offline/nonaktif): {}", jsonPayload);
+            return false;
+        }
+        try {
+            MqttMessage msg = new MqttMessage(jsonPayload.getBytes(StandardCharsets.UTF_8));
+            msg.setQos(1);
+            client.publish(topicGameEvent, msg);
+            log.info("[mqtt] published game event -> '{}' : {}", topicGameEvent, jsonPayload);
+            return true;
+        } catch (MqttException e) {
+            log.error("[mqtt] publish game event failed: {}", e.getMessage());
+            return false;
+        }
     }
 
     /** Mengirim perintah kontrol aktuator (mis. buzzer) ke broker MQTT. */
@@ -375,6 +421,10 @@ public class MqttTestListener implements MqttCallbackExtended {
         m.put("subscribedRfidTopic", topicRfid.isEmpty() ? null : topicRfid);
         m.put("controlTopic", topicControl);
         m.put("controlAckTopic", topicControlAck);
+        m.put("gameEventTopic", topicGameEvent.isEmpty() ? null : topicGameEvent);
+        m.put("gameEventCount", gameEventCount.get());
+        m.put("lastGameEvent", lastGameEvent);
+        m.put("lastGameEventAt", lastGameEventAt == null ? null : lastGameEventAt.toString());
         m.put("masterStatus", masterStatus);
         m.put("messageCount", messageCount.get());
         m.put("lastMessageAt", lastMessageAt == null ? null : lastMessageAt.toString());

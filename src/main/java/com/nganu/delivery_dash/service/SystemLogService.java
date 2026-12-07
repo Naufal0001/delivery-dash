@@ -25,6 +25,7 @@ public class SystemLogService {
     public static final String CONTROL_COMMAND = "CONTROL_COMMAND";
     public static final String CONTROL_AUTO = "CONTROL_AUTO";
     public static final String DATA_IMPORT = "DATA_IMPORT";
+    public static final String GAME_SESSION = "GAME_SESSION";
 
     private final SystemLogRepository systemLogRepository;
 

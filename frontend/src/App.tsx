@@ -183,6 +183,12 @@ function AppShell() {
     return () => window.clearInterval(timer)
   }, [authUser, activeSession, loadUserData])
 
+  const handleGameConnected = useCallback(() => {
+    if (!authUser) return
+    setNotice('Game tersambung! Sesi permainan dimulai.')
+    void loadUserData(authUser)
+  }, [authUser, loadUserData])
+
   const handleLogin = (user: AuthUser) => {
     setNotice('')
     setAuthUser(user)
@@ -290,6 +296,7 @@ function AppShell() {
                     activeSessionId={activeSession?.id ?? null}
                     busy={workoutBusy}
                     latestSession={sessions[0] ?? null}
+                    onGameConnected={handleGameConnected}
                     onToggleWorkout={toggleWorkout}
                     profile={profile}
                     workoutStartedAt={activeSession?.startedAt ?? null}

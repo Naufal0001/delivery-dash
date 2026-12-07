@@ -54,6 +54,20 @@ export type RfidScan = {
   scannedAt: string
 }
 
+/** Kode pairing sekali pakai untuk menghubungkan website ke game Unity. */
+export type PairingCode = {
+  code: string
+  expiresAt: string
+  ttlSeconds: number
+}
+
+/** Status kode pairing saat web melakukan polling. */
+export type PairingStatus = {
+  status: 'PENDING' | 'CLAIMED' | 'EXPIRED'
+  sessionId: number | null
+  expiresAt: string
+}
+
 /** Scan RFID terbaru untuk admin (dengan UID lengkap). */
 export type RfidScanWithUid = RfidScan & {
   rfidUid: string

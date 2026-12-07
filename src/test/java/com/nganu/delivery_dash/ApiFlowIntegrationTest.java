@@ -49,6 +49,19 @@ class ApiFlowIntegrationTest {
         return "Bearer " + token;
     }
 
+    /** Buat kode pairing via web lalu tukar menjadi token GAME (meniru Unity). */
+    private String pairGame(String userToken) throws Exception {
+        String created = mvc.perform(post("/api/game/pairing").header("Authorization", bearer(userToken)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String code = JsonPath.read(created, "$.code");
+        String paired = mvc.perform(post("/api/game/pair").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + code + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(paired, "$.gameToken");
+    }
+
     @Test
     @Order(1)
     void passwordsAreHashedAndLoginWorks() throws Exception {
@@ -134,12 +147,12 @@ class ApiFlowIntegrationTest {
                 .andExpect(jsonPath("$.maxBpm").value(130))
                 .andExpect(jsonPath("$.avgRpm").value(65.0));
 
-        // Tidak bisa diakhiri dua kali, termasuk oleh Unity
+        // Tidak bisa diakhiri dua kali; endpoint game tanpa token GAME ditolak.
         mvc.perform(post("/api/sessions/" + sessionId + "/stop").header("Authorization", bearer(ogi)))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/game/session/" + sessionId + "/end").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"distanceM\":10,\"durationSec\":60,\"caloriesKcal\":5,\"totalScore\":10}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isUnauthorized());
 
         // Riwayat diambil dari database
         mvc.perform(get("/api/sessions/history").header("Authorization", bearer(ogi)))
@@ -163,7 +176,14 @@ class ApiFlowIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         int sessionId = JsonPath.read(active, "$.session.sessionId");
 
-        mvc.perform(post("/api/game/session/" + sessionId + "/end").contentType(MediaType.APPLICATION_JSON)
+        // Unity menukar kode pairing menjadi token GAME untuk sesi aktif ini.
+        String gameToken = pairGame(siti);
+        mvc.perform(get("/api/game/session/" + sessionId + "/chart").header("Authorization", bearer(gameToken)))
+                .andExpect(status().isOk());
+
+        mvc.perform(post("/api/game/session/" + sessionId + "/end")
+                        .header("Authorization", bearer(gameToken))
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"distanceM":1500,"durationSec":600,"caloriesKcal":0,"totalScore":250,
                                  "deliveries":[{"packageCode":"PKG-1","status":"delivered","score":250}]}
@@ -221,5 +241,62 @@ class ApiFlowIntegrationTest {
         mvc.perform(put("/api/admin/users/" + sitiId + "/active").header("Authorization", bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"isActive\":true}"))
                 .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    @Order(7)
+    void gamePairingCodeConnectsUnityAndRejectsReuse() throws Exception {
+        String ogi = login("ogi@anu.com", "ogi123");
+        String siti = login("siti@deliverydash.com", "user123");
+
+        // 1. Web membuat kode sekali pakai.
+        String created = mvc.perform(post("/api/game/pairing").header("Authorization", bearer(ogi)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String code = JsonPath.read(created, "$.code");
+
+        // 2. User lain tidak boleh melihat kode milik orang lain.
+        mvc.perform(get("/api/game/pairing/" + code).header("Authorization", bearer(siti)))
+                .andExpect(status().isNotFound());
+
+        // 3. Status awal menunggu.
+        mvc.perform(get("/api/game/pairing/" + code).header("Authorization", bearer(ogi)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        // 4. Unity menukar kode -> token GAME + sesi baru.
+        String paired = mvc.perform(post("/api/game/pair").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + code + "\",\"deviceId\":\"unity-test\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gameToken").isNotEmpty())
+                .andExpect(jsonPath("$.sessionId").isNumber())
+                .andReturn().getResponse().getContentAsString();
+        String gameToken = JsonPath.read(paired, "$.gameToken");
+        int sessionId = JsonPath.read(paired, "$.sessionId");
+
+        // 5. Kode hanya bisa dipakai sekali.
+        mvc.perform(post("/api/game/pair").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + code + "\"}"))
+                .andExpect(status().isConflict());
+
+        // 6. Status berubah menjadi terhubung.
+        mvc.perform(get("/api/game/pairing/" + code).header("Authorization", bearer(ogi)))
+                .andExpect(jsonPath("$.status").value("CLAIMED"))
+                .andExpect(jsonPath("$.sessionId").value(sessionId));
+
+        // 7. Token dashboard & token game tidak saling berlaku.
+        mvc.perform(get("/api/game/session/" + sessionId + "/chart").header("Authorization", bearer(ogi)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/sessions/active").header("Authorization", bearer(gameToken)))
+                .andExpect(status().isUnauthorized());
+
+        // 8. Token GAME bisa membaca grafik dan mengakhiri sesinya sendiri.
+        mvc.perform(get("/api/game/session/" + sessionId + "/chart").header("Authorization", bearer(gameToken)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/game/session/" + sessionId + "/end").header("Authorization", bearer(gameToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"distanceM\":1200,\"durationSec\":420,\"caloriesKcal\":0,\"totalScore\":99}"))
+                .andExpect(status().isOk());
     }
 }

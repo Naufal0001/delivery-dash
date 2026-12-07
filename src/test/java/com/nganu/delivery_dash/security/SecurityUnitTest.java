@@ -16,6 +16,12 @@ class SecurityUnitTest {
     }
 
     @Test
+    void gameTokenCarriesItsSession() {
+        String gameToken = tokens.issueGame(9L, 42L);
+        assertThat(tokens.verify(gameToken)).contains(new AuthPrincipal(9L, "GAME", 42L));
+    }
+
+    @Test
     void tamperedOrForeignTokenIsRejected() {
         String t = tokens.issue(7L, "USER");
         // Ganti payload jadi ADMIN tanpa mengubah tanda tangan

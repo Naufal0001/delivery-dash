@@ -40,6 +40,9 @@ public class TokenService {
     @Value("${app.auth.token-ttl-hours:12}")
     private long ttlHours;
 
+    @Value("${game.token-ttl-hours:6}")
+    private long gameTtlHours;
+
     private SecretKeySpec key;
 
     public TokenService() {
@@ -49,6 +52,7 @@ public class TokenService {
     TokenService(String secret, long ttlHours) {
         this.secret = secret;
         this.ttlHours = ttlHours;
+        this.gameTtlHours = ttlHours;
         init();
     }
 
@@ -66,6 +70,21 @@ public class TokenService {
     public String issue(Long id, String role) {
         long exp = Instant.now().plusSeconds(ttlHours * 3600).getEpochSecond();
         String payload = "{\"sub\":" + id + ",\"role\":\"" + role + "\",\"exp\":" + exp + "}";
+        String body = B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
+        return body + "." + B64.encodeToString(sign(body));
+    }
+
+    /**
+     * Token khusus klien game (Unity). Terikat ke satu sesi (claim "sid") agar
+     * tidak bisa dipakai mengakhiri/membaca sesi lain, dan tidak berlaku untuk dashboard web.
+     */
+    public String issueGame(Long userId, Long sessionId) {
+        if (sessionId == null) {
+            throw new IllegalArgumentException("sessionId wajib untuk token game");
+        }
+        long exp = Instant.now().plusSeconds(gameTtlHours * 3600).getEpochSecond();
+        String payload = "{\"sub\":" + userId + ",\"role\":\"GAME\",\"sid\":" + sessionId
+                + ",\"exp\":" + exp + "}";
         String body = B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
         return body + "." + B64.encodeToString(sign(body));
     }
@@ -91,10 +110,14 @@ public class TokenService {
             }
             Long id = ((Number) claims.get("sub")).longValue();
             String role = (String) claims.get("role");
-            if (!"USER".equals(role) && !"ADMIN".equals(role)) {
+            if (!"USER".equals(role) && !"ADMIN".equals(role) && !"GAME".equals(role)) {
                 return Optional.empty();
             }
-            return Optional.of(new AuthPrincipal(id, role));
+            Long sessionId = claims.get("sid") instanceof Number n ? n.longValue() : null;
+            if ("GAME".equals(role) && sessionId == null) {
+                return Optional.empty();
+            }
+            return Optional.of(new AuthPrincipal(id, role, sessionId));
         } catch (RuntimeException e) {
             return Optional.empty();
         }

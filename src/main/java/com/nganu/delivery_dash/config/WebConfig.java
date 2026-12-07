@@ -2,6 +2,7 @@ package com.nganu.delivery_dash.config;
 
 import com.nganu.delivery_dash.security.AuthInterceptor;
 import com.nganu.delivery_dash.security.AuthPrincipal;
+import com.nganu.delivery_dash.security.GameAuthInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -24,6 +25,7 @@ import java.util.List;
 public class WebConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
+    private final GameAuthInterceptor gameAuthInterceptor;
 
     /** Origin browser yang diizinkan (pola, dipisah koma). Unity/ESP tidak terpengaruh CORS. */
     @Value("${app.cors.allowed-origins:http://localhost:*,http://127.0.0.1:*}")
@@ -31,9 +33,15 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // Endpoint web dashboard wajib token. /api/auth, /api/game (Unity) & /api/mqtt tetap terbuka.
+        // Endpoint web dashboard wajib token USER/ADMIN.
+        // /api/auth, /api/game/auth & /api/game/pair (Unity) & /api/mqtt tetap terbuka.
         registry.addInterceptor(authInterceptor)
-                .addPathPatterns("/api/sessions/**", "/api/users/**", "/api/admin/**", "/api/iot/**");
+                .addPathPatterns("/api/sessions/**", "/api/users/**", "/api/admin/**", "/api/iot/**",
+                        "/api/game/pairing", "/api/game/pairing/**");
+
+        // Endpoint sesi game wajib token GAME (hasil pairing / RFID Unity).
+        registry.addInterceptor(gameAuthInterceptor)
+                .addPathPatterns("/api/game/session/**");
     }
 
     @Override

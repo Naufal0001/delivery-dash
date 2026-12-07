@@ -3296,3 +3296,131 @@ main {
   gap: 10px;
   margin-top: 16px;
 }
+
+/* ===== Hubungkan ke Game (pairing code) ===== */
+.game-connect {
+  display: grid;
+  gap: 18px;
+}
+
+.game-connect__empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px dashed #d6dad1;
+  border-radius: 13px;
+  background: var(--surface-soft);
+  padding: 16px;
+}
+
+.game-connect__icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  color: #5f8d3f;
+  background: #e9ece5;
+}
+
+.game-connect__empty h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.game-connect__empty p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.game-connect__body {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.9fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 18px;
+}
+
+.game-connect__code-box {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  border: 1px solid #cad9b7;
+  border-radius: 14px;
+  background: #fbfdf8;
+  padding: 20px 16px;
+}
+
+.game-connect__code-label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game-connect__code {
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
+}
+
+.game-connect__timer {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.game-connect__info {
+  display: grid;
+  gap: 10px;
+}
+
+.game-connect__info p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.game-connect__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.game-connect__status--ok {
+  color: #4f7a33;
+}
+
+.game-connect__status--warn {
+  color: #a15c1e;
+}
+
+.game-connect__error {
+  color: #b42318;
+}
+
+.game-connect__button {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .game-connect__body {
+    grid-template-columns: 1fr;
+  }
+}

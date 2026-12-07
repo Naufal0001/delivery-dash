@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { GameConnectCard } from '../components/GameConnectCard'
 import { Icon } from '../components/Icon'
 import { RecentActivity } from '../components/RecentActivity'
 import { SessionCard } from '../components/SessionCard'
@@ -17,6 +18,7 @@ export function DashboardPage({
   workoutStartedAt,
   busy,
   onToggleWorkout,
+  onGameConnected,
 }: {
   profile: UserProfile
   latestSession: SessionSummary | null
@@ -24,6 +26,7 @@ export function DashboardPage({
   workoutStartedAt: number | null
   busy: boolean
   onToggleWorkout: () => void
+  onGameConnected?: () => void
 }) {
   const sessionActive = workoutStartedAt !== null && activeSessionId !== null
   const [now, setNow] = useState(() => Date.now())
@@ -178,6 +181,8 @@ export function DashboardPage({
       </section>
 
       <SessionCard active={sessionActive} />
+
+      <GameConnectCard onConnected={onGameConnected} />
 
       <RecentActivity session={latestSession} />
     </div>

@@ -1,15 +1,24 @@
 package com.nganu.delivery_dash.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import com.nganu.delivery_dash.dto.request.PairGameRequest;
 import com.nganu.delivery_dash.dto.request.RfidAuthRequest;
 import com.nganu.delivery_dash.dto.request.SessionEndRequest;
 import com.nganu.delivery_dash.dto.response.ApiResponse;
 import com.nganu.delivery_dash.dto.response.AuthResponse;
 import com.nganu.delivery_dash.dto.response.ChartDataResponse;
+import com.nganu.delivery_dash.dto.response.PairResponse;
+import com.nganu.delivery_dash.dto.response.PairingCodeResponse;
+import com.nganu.delivery_dash.dto.response.PairingStatusResponse;
+import com.nganu.delivery_dash.security.AuthPrincipal;
 import com.nganu.delivery_dash.service.GameApiService;
+import com.nganu.delivery_dash.service.GamePairingService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/game")
@@ -17,6 +26,45 @@ import org.springframework.web.bind.annotation.*;
 public class GameApiController {
 
     private final GameApiService gameApiService;
+    private final GamePairingService gamePairingService;
+
+    // ============================================================
+    // PAIRING CODE: web membuat kode, Unity menukar kode jadi token
+    // ============================================================
+
+    // 0. Buat kode pairing dari web dashboard (butuh token USER).
+    // POST http://localhost:8080/api/game/pairing
+    @PostMapping("/pairing")
+    public ResponseEntity<PairingCodeResponse> createPairingCode(AuthPrincipal me) {
+        if (me == null || !me.isUser()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Hanya akun USER yang bisa membuat kode game");
+        }
+        return ResponseEntity.ok(gamePairingService.create(me.id()));
+    }
+
+    // 0b. Cek status kode (web polling: PENDING / CLAIMED / EXPIRED).
+    // GET http://localhost:8080/api/game/pairing/{code}
+    @GetMapping("/pairing/{code}")
+    public ResponseEntity<PairingStatusResponse> pairingStatus(@PathVariable String code, AuthPrincipal me) {
+        if (me == null || !me.isUser()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Hanya akun USER yang bisa melihat kode game");
+        }
+        return ResponseEntity.ok(gamePairingService.status(me.id(), code));
+    }
+
+    // 0c. Tukar kode menjadi token GAME (dipanggil dari Unity, publik).
+    // POST http://localhost:8080/api/game/pair
+    @PostMapping("/pair")
+    public ResponseEntity<PairResponse> pair(
+            @Valid @RequestBody PairGameRequest request,
+            HttpServletRequest httpRequest) {
+        PairResponse response = gamePairingService.claim(request.getCode(), httpRequest.getRemoteAddr());
+        return ResponseEntity.ok(response);
+    }
+
+    // ============================================================
+    // AUTENTIKASI LAMA: RFID (tetap dipertahankan)
+    // ============================================================
 
     // 1. Endpoint Autentikasi RFID
     // POST http://localhost:8080/api/game/auth
@@ -27,21 +75,31 @@ public class GameApiController {
         return ResponseEntity.ok(response);
     }
 
-    // 2. Endpoint Terima Ringkasan Akhir Game (Unity)
+    // 2. Endpoint Terima Ringkasan Akhir Game (Unity) - wajib token GAME.
     // POST http://localhost:8080/api/game/session/{sessionId}/end
     @PostMapping("/session/{sessionId}/end")
     public ResponseEntity<ApiResponse> endSession(
             @PathVariable Long sessionId,
-            @Valid @RequestBody SessionEndRequest request) { // Tambahkan @Valid
+            @Valid @RequestBody SessionEndRequest request,
+            AuthPrincipal game) { // Tambahkan @Valid
+        requireGameSession(game, sessionId);
         ApiResponse response = gameApiService.endSession(sessionId, request);
         return ResponseEntity.ok(response);
     }
 
-    // 3. Endpoint Tarik Data Grafik (React Web Dashboard)
+    // 3. Endpoint Tarik Data Grafik - wajib token GAME.
     // GET http://localhost:8080/api/game/session/{sessionId}/chart
     @GetMapping("/session/{sessionId}/chart")
-    public ResponseEntity<ChartDataResponse> getSessionChart(@PathVariable Long sessionId) {
+    public ResponseEntity<ChartDataResponse> getSessionChart(@PathVariable Long sessionId, AuthPrincipal game) {
+        requireGameSession(game, sessionId);
         ChartDataResponse chartData = gameApiService.getChartData(sessionId);
         return ResponseEntity.ok(chartData);
+    }
+
+    /** Token GAME hanya boleh menyentuh sesi miliknya sendiri. */
+    private static void requireGameSession(AuthPrincipal game, Long sessionId) {
+        if (game == null || !game.isGame() || game.sessionId() == null || !game.sessionId().equals(sessionId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Token game tidak berlaku untuk sesi ini");
+        }
     }
 }

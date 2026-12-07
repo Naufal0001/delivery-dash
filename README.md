@@ -17,6 +17,11 @@ RFID reader (ESP32 + RC522) mengirim event ke topic MQTT yang sama dengan teleme
 (`itenas/d11/deliverydash/telemetry`) dalam bentuk payload RFID-only, sehingga tidak
 perlu topic baru. Firmware ada di `firmware/rfid_reader/`.
 
+Selain login RFID, dashboard dan game dapat dihubungkan lewat **kode pairing** sekali pakai:
+user login di web, membuat kode, lalu memasukkan kode itu di Unity. Unity menukarnya menjadi
+**token GAME** yang terikat ke satu sesi. Detailnya ada di bagian
+[Menghubungkan Web ke Game](#menghubungkan-web-ke-game-pairing-code).
+
 - **Backend**: Java 21, Spring Boot 4, Spring Data JPA, Eclipse Paho MQTT, BCrypt (`spring-security-crypto`), dan token HMAC-SHA256 stateless.
 - **Frontend**: React 19, TypeScript, Vite.
 
@@ -73,6 +78,11 @@ Test berjalan memakai H2 in-memory sehingga tidak memerlukan server MySQL yang m
 | `MQTT_QOS_DATA` | `1` | QoS subscription topic telemetry |
 | `RFID_SCAN_TTL_SECONDS` | `60` | Masa berlaku scan untuk di-claim |
 | `RFID_SCAN_DEBOUNCE_SECONDS` | `3` | UID sama dalam rentang ini diabaikan |
+| `GAME_PAIRING_TTL_SECONDS` | `120` | Masa berlaku kode pairing web → game |
+| `GAME_PAIRING_MAX_ATTEMPTS` | `5` | Batas percobaan kode salah per IP per menit |
+| `GAME_PAIRING_CODE_LENGTH` | `6` | Panjang kode pairing |
+| `GAME_TOKEN_TTL_HOURS` | `6` | Masa berlaku token GAME |
+| `MQTT_TOPIC_GAME_EVENT` | `itenas/d11/deliverydash/game` | Topic event start/heartbeat/end dari Unity |
 
 ## Akun Bawaan (Seeder)
 
@@ -96,13 +106,14 @@ Authorization: Bearer <token>
 - `POST /api/auth/rfid` — Login dashboard via RFID UID (fallback manual).
 - `GET /api/auth/rfid/latest?after=0` — Scan RFID terbaru untuk halaman login (tanpa UID, `204` jika tidak ada).
 - `POST /api/auth/rfid/claim` — Tukar `scanId` menjadi token login user (sekali pakai, `409` jika sudah dipakai/kedaluwarsa).
-- `POST /api/game/auth` — Autentikasi RFID dari Unity dan memulai/melanjutkan sesi aktif.
-- `POST /api/game/session/{id}/end` — Mengakhiri sesi dari Unity beserta ringkasan & `deliveries`.
-- `GET /api/game/session/{id}/chart` — Mengambil data grafik BPM & RPM sesi.
-- `GET /api/mqtt/status` — Status koneksi MQTT dan statistik payload terakhir.
+- `POST /api/game/auth` — Autentikasi RFID dari Unity, memulai/melanjutkan sesi, dan mengembalikan `gameToken`.
+- `POST /api/game/pair` — Tukar kode pairing (dari web) menjadi `gameToken` + `sessionId` (sekali pakai).
+- `GET /api/mqtt/status` — Status koneksi MQTT dan statistik payload terakhir (termasuk event game terakhir).
 
-### Token USER (`/api/sessions/**`, `/api/users/**`)
+### Token USER (`/api/sessions/**`, `/api/users/**`, `/api/game/pairing`)
 - `POST /api/sessions/start` — Memulai sesi baru atau melanjutkan sesi aktif milik user sendiri (`409 Conflict` jika sepeda dipakai user lain).
+- `POST /api/game/pairing` — Membuat kode pairing game (sekali pakai, TTL pendek) untuk user yang login.
+- `GET /api/game/pairing/{code}` — Status kode: `PENDING`, `CLAIMED` (+ `sessionId`), atau `EXPIRED`.
 - `GET /api/sessions/active` — Cek sesi aktif milik user yang login (rekap live BPM, RPM, dan Weight).
 - `GET /api/sessions/history?limit=50` — Riwayat sesi user yang sudah selesai/ditutup otomatis.
 - `POST /api/sessions/{id}/stop` — Mengakhiri sesi aktif dan menghitung statistik BPM/RPM/Weight + estimasi kalori (Keytel/MET).
@@ -111,6 +122,14 @@ Authorization: Bearer <token>
 - `GET /api/users/me` — Mengambil profil user yang login.
 - `PUT /api/users/me` — Memperbarui data profil (nama, tanggal lahir, gender, berat, tinggi).
 - `PUT /api/users/me/password` — Mengganti password akun.
+
+### Token GAME (`/api/game/session/**`)
+Diterbitkan oleh `POST /api/game/pair` atau `POST /api/game/auth` (role `GAME`, terikat ke satu sesi).
+- `POST /api/game/session/{id}/end` — Mengakhiri sesi dari Unity beserta ringkasan & `deliveries`.
+- `GET /api/game/session/{id}/chart` — Mengambil data grafik BPM & RPM sesi.
+
+Token GAME tidak berlaku untuk endpoint dashboard, dan token dashboard (USER/ADMIN) tidak
+berlaku untuk endpoint game.
 
 ### Token ADMIN (`/api/admin/**`)
 - `GET /api/admin/overview` — Ringkasan total user, sesi, sesi aktif saat ini, dan status MQTT.
@@ -154,7 +173,49 @@ Catatan:
 - Broker HiveMQ publik: gunakan secret dan jangan mengekspos backend ke internet.
 - Firmware lengkap + wiring ada di [`firmware/README.md`](firmware/README.md).
 
+## Menghubungkan Web ke Game (Pairing Code)
+
+Alur:
+
+1. User login di web dashboard (token USER).
+2. Web memanggil `POST /api/game/pairing` → menerima kode sekali pakai (default 6 karakter, berlaku 120 detik).
+3. Web melakukan polling `GET /api/game/pairing/{code}` untuk melihat status `PENDING`/`CLAIMED`/`EXPIRED`.
+4. Di layar Unity, pemain memasukkan kode tersebut.
+5. Unity memanggil `POST /api/game/pair` dengan kode → backend memvalidasi, memulai/melanjutkan sesi,
+   lalu mengembalikan `gameToken` + `sessionId` + profil singkat user.
+6. Unity memakai `Authorization: Bearer <gameToken>` untuk `.../end` dan `.../chart`.
+7. (Opsional) Unity mem-publish event ke MQTT `itenas/d11/deliverydash/game` agar website/petugas
+   tahu game mulai/selesai. Event MQTT **bukan** pengganti autentikasi.
+
+Contoh Respons `POST /api/game/pair`:
+
+```json
+{
+  "gameToken": "eyJzdWIiOjIsInJvbGUiOiJHQU1FIiwic2lkIjo1LCJleHAiOjE3OTk5OTk5OTl9.signature",
+  "sessionId": 5,
+  "userId": 2,
+  "name": "Siti Aminah",
+  "resumed": false,
+  "message": "Berhasil terhubung, sesi permainan dimulai"
+}
+```
+
+Contoh event MQTT dari Unity (tanpa token/UID — broker publik tidak aman untuk rahasia):
+
+```json
+{"type":"start","sessionId":5}
+{"type":"heartbeat","sessionId":5}
+{"type":"end","sessionId":5}
+```
+
+Catatan integrasi Unity:
+- Simpan `gameToken` **di memory**, jangan di berkas/PlayerPrefs, dan jangan kirim lewat MQTT.
+- Kalau `startSession` gagal karena sepeda sedang dipakai user lain, backend mengembalikan `409`;
+  kode **tidak** dikonsumsi sehingga masih bisa dicoba lagi selama belum kedaluwarsa.
+- `POST /api/game/auth` (RFID) tetap tersedia dan sekarang juga mengembalikan `gameToken`.
+
 ## Catatan Penting
-- **Endpoint `/api/game/*` untuk Unity sengaja dibiarkan tanpa token** agar kompatibel dengan klien game yang ada saat ini.
+- **Endpoint `/api/game/session/**` dilindungi token GAME.** Endpoint `/api/game/auth` (RFID) dan
+  `/api/game/pair` tetap publik; `/api/game/pairing/**` khusus token USER.
 - **Migrasi password otomatis**: Password lama yang masih tersimpan sebagai plain-text di database tetap dapat dipakai untuk login satu kali, lalu otomatis di-upgrade ke hash BCrypt.
 - **Foto profil**: Disimpan lokal di browser (`localStorage`), sedangkan data profil utama dan riwayat sesi tersimpan penuh di database server.
