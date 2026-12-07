@@ -3576,6 +3576,7 @@ main {
 
 .calorie-panel {
   display: grid;
+  align-content: start;
   gap: 18px;
   border-color: #e6d9c8;
   background:

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { PeriodFilterBar } from "../components/PeriodFilterBar";
 import {
@@ -36,14 +35,34 @@ const SENSOR_META: Record<
     color: string;
     icon: "heart" | "activity" | "weight";
     thresholdLabel: string;
+    panelTitle: string;
+    trendTitle: string;
+    rawTitle: string;
   }
 > = {
-  bpm: { color: "#b42318", icon: "heart", thresholdLabel: "Ambang Aman BPM" },
-  rpm: { color: "#30390d", icon: "activity", thresholdLabel: "Referensi RPM" },
+  bpm: {
+    color: "#b42318",
+    icon: "heart",
+    thresholdLabel: "Ambang Aman BPM",
+    panelTitle: "Detak Jantung (BPM)",
+    trendTitle: "Perubahan BPM Seiring Waktu",
+    rawTitle: "Data Mentah BPM",
+  },
+  rpm: {
+    color: "#30390d",
+    icon: "activity",
+    thresholdLabel: "Referensi RPM",
+    panelTitle: "Kecepatan Kayuhan (RPM)",
+    trendTitle: "Perubahan Kecepatan Kayuhan Seiring Waktu",
+    rawTitle: "Data Mentah RPM",
+  },
   weight: {
     color: "#2f6fed",
     icon: "weight",
     thresholdLabel: "Batas Beban Maks",
+    panelTitle: "Berat Badan",
+    trendTitle: "Perubahan Berat Badan Seiring Waktu",
+    rawTitle: "Data Mentah Berat Badan",
   },
 };
 
@@ -227,33 +246,6 @@ export function SensorMonitorPage({
 
   return (
     <div className="cr-page">
-      <div className="subpage-nav-bar">
-        <div className="subpage-nav-links">
-          <Link className="ghost-button" to="/dashboard">
-            {isAdmin ? "← Control Room" : "← Dashboard"}
-          </Link>
-          <Link
-            className={`auth-tab ${sensorType === "bpm" ? "auth-tab--active" : ""}`}
-            to="/sensor/bpm"
-          >
-            Sensor BPM
-          </Link>
-          <Link
-            className={`auth-tab ${sensorType === "rpm" ? "auth-tab--active" : ""}`}
-            to="/sensor/rpm"
-          >
-            Sensor RPM
-          </Link>
-          <Link
-            className={`auth-tab ${sensorType === "weight" ? "auth-tab--active" : ""}`}
-            to="/sensor/weight"
-          >
-            Sensor Weight
-          </Link>
-        </div>
-        <span className="subtle-chip">{detail?.scopeLabel ?? "-"}</span>
-      </div>
-
       <section className="panel">
         <div className="panel__header">
           <div className="cr-tile__title">
@@ -261,8 +253,7 @@ export function SensorMonitorPage({
               <Icon name={meta.icon} size={22} />
             </span>
             <div>
-              <p className="section-kicker">Sub-Dashboard Monitoring Sensor</p>
-              <h2>{detail?.label ?? `Sensor ${sensorType.toUpperCase()}`}</h2>
+              <h2>{meta.panelTitle}</h2>
             </div>
           </div>
           <div className="panel__actions">
@@ -392,15 +383,18 @@ export function SensorMonitorPage({
                   <span>{detail?.unit ?? ""}</span>
                 </div>
                 <p className="sensor-live-hero__meta">
-                  Update:{" "}
-                  {detail?.lastUpdatedAt
-                    ? formatSessionDate(detail.lastUpdatedAt)
-                    : "Belum ada data"}
-                  {" • "}
-                  Device: {detail?.latestDeviceId ?? "-"}
-                  {detail?.latestSource
-                    ? ` • Sumber: ${detail.latestSource}`
-                    : ""}
+                  {detail?.lastUpdatedAt ? (
+                    <>
+                      Update: {formatSessionDate(detail.lastUpdatedAt)}
+                      {" • "}
+                      Device: {detail.latestDeviceId ?? "-"}
+                      {detail.latestSource
+                        ? ` • Sumber: ${detail.latestSource}`
+                        : ""}
+                    </>
+                  ) : (
+                    "Belum ada data"
+                  )}
                 </p>
               </div>
               <span className={`cr-pill ${status.cls}`}>{status.label}</span>
@@ -410,11 +404,7 @@ export function SensorMonitorPage({
           <section className="panel">
             <div className="panel__header">
               <div>
-                <p className="section-kicker">Statistik Naik-Turun</p>
-                <h2>
-                  Perubahan {detail?.label ?? sensorType.toUpperCase()} terhadap
-                  Waktu
-                </h2>
+                <h2>{meta.trendTitle}</h2>
               </div>
               <span className="subtle-chip">
                 {loading ? "Memuat…" : `${trendPoints.length} pembacaan`}
@@ -430,8 +420,7 @@ export function SensorMonitorPage({
           <section className="panel">
             <div className="panel__header">
               <div>
-                <p className="section-kicker">Grafik Realtime Scrolling</p>
-                <h2>Data Mentah {detail?.label ?? sensorType.toUpperCase()}</h2>
+                <h2>{meta.rawTitle}</h2>
               </div>
               <span className="subtle-chip">
                 <span className="live-dot" /> Live
@@ -449,7 +438,6 @@ export function SensorMonitorPage({
           <section className="panel">
             <div className="panel__header">
               <div>
-                <p className="section-kicker">Log Pengukuran Database</p>
                 <h2>Data Mentah Terbaru ({REALTIME_RECORDS} baris terakhir)</h2>
               </div>
               <span className="subtle-chip">
@@ -537,10 +525,7 @@ export function SensorMonitorPage({
           <section className="panel">
             <div className="panel__header">
               <div>
-                <p className="section-kicker">Grafik Historis</p>
-                <h2>
-                  Tren Perubahan {detail?.label ?? sensorType.toUpperCase()}
-                </h2>
+                <h2>Tren Perubahan {meta.panelTitle}</h2>
               </div>
               <span className="subtle-chip">
                 {loading ? "Memuat…" : `${detail?.series.length ?? 0} titik`}
@@ -558,7 +543,6 @@ export function SensorMonitorPage({
           <section className="panel">
             <div className="panel__header">
               <div>
-                <p className="section-kicker">Log Pengukuran Database</p>
                 <h2>Data Mentah Periode {days} Hari</h2>
               </div>
               <span className="subtle-chip">{totalRecords} baris</span>
@@ -612,7 +596,6 @@ export function SensorMonitorPage({
               <section className="panel">
                 <div className="panel__header">
                   <div>
-                    <p className="section-kicker">Perbandingan Harian</p>
                     <h2>Rata-rata per Hari</h2>
                   </div>
                 </div>
@@ -626,7 +609,6 @@ export function SensorMonitorPage({
               <section className="panel">
                 <div className="panel__header">
                   <div>
-                    <p className="section-kicker">Distribusi Kategori</p>
                     <h2>Proporsi Zona Pengukuran</h2>
                   </div>
                 </div>

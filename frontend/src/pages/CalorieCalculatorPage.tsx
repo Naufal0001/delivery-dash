@@ -54,7 +54,6 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
           <Icon name="calculator" size={27} />
         </div>
         <div>
-          <p className="section-kicker">Plan your next ride</p>
           <h2>Calorie Calculator</h2>
           <p>
             Enter your calorie goal and expected cycling speed to estimate the total ride time.

@@ -1,3 +1,4 @@
+import { formatStopwatch } from "../utils/formatters";
 import { Icon } from "./Icon";
 import {
   LiveScrollingChart,
@@ -7,10 +8,12 @@ import {
 export function HeartRatePanel({
   active,
   bpm,
+  durationSeconds,
   history,
 }: {
   active: boolean;
   bpm: number | null;
+  durationSeconds: number;
   history: LiveChartPoint[];
 }) {
   const hasBpm = active && bpm !== null;
@@ -26,7 +29,6 @@ export function HeartRatePanel({
             <Icon name="heart" size={24} />
           </span>
           <div>
-            <p className="section-kicker">Detak jantung sesi bersepeda</p>
             <h2 id="heart-panel-title">Heart Rate</h2>
           </div>
         </div>
@@ -45,6 +47,13 @@ export function HeartRatePanel({
         <p className="calorie-panel__sub">
           {hasBpm ? "Live from sensor" : "Waiting for IoT data"}
         </p>
+      </div>
+
+      <div className="calorie-panel__metrics">
+        <div>
+          <span>Durasi</span>
+          <strong>{formatStopwatch(durationSeconds)}</strong>
+        </div>
       </div>
 
       <div className="calorie-panel__chart">

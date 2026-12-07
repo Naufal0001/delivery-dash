@@ -82,47 +82,30 @@ function toActive(session: {
   };
 }
 
-function resolvePageHeading(
-  pathname: string,
-  isAdmin: boolean,
-): { title: string; eyebrow: string } {
+function resolvePageTitle(pathname: string, isAdmin: boolean): string {
   switch (pathname) {
     case "/dashboard":
-      return isAdmin
-        ? { title: "IoT Control Room", eyebrow: "Main Dashboard" }
-        : { title: "Dashboard", eyebrow: "Bicycle activity" };
+      return isAdmin ? "IoT Control Room" : "Dashboard";
     case "/sensor/bpm":
-      return {
-        title: "Monitoring Sensor BPM",
-        eyebrow: "Sub-Dashboard Sensor",
-      };
+      return "Monitoring Sensor BPM";
     case "/sensor/rpm":
-      return {
-        title: "Monitoring Sensor RPM",
-        eyebrow: "Sub-Dashboard Sensor",
-      };
+      return "Monitoring Sensor RPM";
     case "/sensor/weight":
-      return {
-        title: "Monitoring Sensor Weight",
-        eyebrow: "Sub-Dashboard Sensor",
-      };
+      return "Monitoring Sensor Weight";
     case "/control":
-      return { title: "Controlling Buzzer", eyebrow: "Aktuator & Otomatisasi" };
+      return "Controlling Buzzer";
     case "/report":
-      return {
-        title: isAdmin ? "Laporan & Pengolahan Data" : "Laporan Data Pribadi",
-        eyebrow: "Export, Import & PDF",
-      };
+      return isAdmin ? "Laporan & Pengolahan Data" : "Laporan Data Pribadi";
     case "/admin":
-      return { title: "Admin Panel", eyebrow: "Administrator Workspace" };
+      return "Admin Panel";
     case "/history":
-      return { title: "Activity History", eyebrow: "Completed Workouts" };
+      return "Activity History";
     case "/calculator":
-      return { title: "Calorie Calculator", eyebrow: "Fitness Estimator" };
+      return "Calorie Calculator";
     case "/profile":
-      return { title: "My Profile", eyebrow: "Account Settings" };
+      return "My Profile";
     default:
-      return { title: "IoT Control Room", eyebrow: "DeliveryDash" };
+      return "IoT Control Room";
   }
 }
 
@@ -355,7 +338,7 @@ function AppShell() {
   }
 
   const isAdmin = authUser.role === "ADMIN";
-  const heading = resolvePageHeading(location.pathname, isAdmin);
+  const pageTitle = resolvePageTitle(location.pathname, isAdmin);
 
   return (
     <div className="app-shell">
@@ -370,15 +353,12 @@ function AppShell() {
         <TopBar
           alertCount={alertCount}
           displayName={profile.name || authUser.name}
-          eyebrow={heading.eyebrow}
-          mqttConnected={mqttStatus.connected}
-          mqttEnabled={mqttStatus.enabled}
           onLogout={handleLogout}
           onMenu={() => setSidebarExpanded(true)}
           onProfile={!isAdmin ? () => navigate("/profile") : undefined}
           profilePhoto={profile.photo}
           role={authUser.role}
-          title={heading.title}
+          title={pageTitle}
         />
         <main>
           {notice && (

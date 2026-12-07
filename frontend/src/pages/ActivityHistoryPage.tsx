@@ -36,7 +36,6 @@ export function ActivityHistoryPage({
           <Icon name="history" size={27} />
         </div>
         <div>
-          <p className="section-kicker">Completed workouts</p>
           <h2>Activity History</h2>
           <p>Semua sesi tersimpan di server, termasuk sesi yang dimainkan lewat game Unity.</p>
         </div>

@@ -1,5 +1,5 @@
 import type { SessionSummary } from "../types";
-import { formatNumber, formatStopwatch } from "../utils/formatters";
+import { formatNumber } from "../utils/formatters";
 import { Icon } from "./Icon";
 import {
   LiveScrollingChart,
@@ -10,14 +10,12 @@ export function CalorieBurnPanel({
   active,
   calories,
   caloriesPerMinute,
-  elapsedSeconds,
   history,
   lastSession,
 }: {
   active: boolean;
   calories: number | null;
   caloriesPerMinute: number | null;
-  elapsedSeconds: number;
   history: LiveChartPoint[];
   lastSession: SessionSummary | null;
 }) {
@@ -25,9 +23,6 @@ export function CalorieBurnPanel({
   const displayCalories = active
     ? calories
     : (lastSession?.caloriesKcal ?? null);
-  const displayElapsed = active
-    ? elapsedSeconds
-    : (lastSession?.durationSec ?? 0);
   const displayPerMinute = active
     ? caloriesPerMinute
     : lastSession &&
@@ -53,7 +48,6 @@ export function CalorieBurnPanel({
             <Icon name="flame" size={24} />
           </span>
           <div>
-            <p className="section-kicker">Energi sesi bersepeda</p>
             <h2 id="calorie-panel-title">Kalori Terbakar</h2>
           </div>
         </div>
@@ -88,10 +82,6 @@ export function CalorieBurnPanel({
               ? `${formatNumber(displayPerMinute)} kcal/menit`
               : "--"}
           </strong>
-        </div>
-        <div>
-          <span>Durasi</span>
-          <strong>{formatStopwatch(displayElapsed)}</strong>
         </div>
       </div>
 

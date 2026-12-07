@@ -23,7 +23,6 @@ export function RecentActivity({ session }: { session: SessionSummary | null }) 
     <section className="panel recent-activity" aria-labelledby="recent-title">
       <div className="panel__header">
         <div>
-          <p className="section-kicker">Session history</p>
           <h2 id="recent-title">Recent Activity</h2>
         </div>
         <span className="subtle-chip">Latest session</span>

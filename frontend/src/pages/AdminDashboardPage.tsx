@@ -189,10 +189,7 @@ export function AdminDashboardPage({
             <span className="brand-mark">
               <Icon name="bike" size={22} />
             </span>
-            <div>
-              <p className="topbar__eyebrow">Administrator Workspace</p>
-              <h1>Admin Panel</h1>
-            </div>
+            <h1>Admin Panel</h1>
           </div>
           <div className="topbar__actions">
             <span className="subtle-chip">{admin.name}</span>

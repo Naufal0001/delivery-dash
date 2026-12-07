@@ -135,9 +135,6 @@ export function ReportPage({ role }: { role: UserRole }) {
               <Icon name="report" size={22} />
             </span>
             <div>
-              <p className="section-kicker">
-                {isAdmin ? 'Pengolahan Data Sistem (Admin)' : 'Laporan Aktivitas Pribadi (User)'}
-              </p>
               <h2>{isAdmin ? 'Laporan, Export & Import Data IoT' : 'Laporan & Export Data Pribadi'}</h2>
             </div>
           </div>
@@ -254,7 +251,6 @@ export function ReportPage({ role }: { role: UserRole }) {
         <section className="panel no-print">
           <div className="panel__header">
             <div>
-              <p className="section-kicker">Hasil Validasi Import Excel</p>
               <h2>Ringkasan Proses Import</h2>
             </div>
             <button className="ghost-button" onClick={() => setImportResult(null)} type="button">
@@ -328,7 +324,6 @@ export function ReportPage({ role }: { role: UserRole }) {
         <section className="panel">
           <div className="panel__header">
             <div>
-              <p className="section-kicker">Grafik Periode {days} Hari</p>
               <h2>Rata-rata Harian ({sensor === 'all' ? 'BPM Utama' : sensor.toUpperCase()})</h2>
             </div>
           </div>
@@ -338,7 +333,6 @@ export function ReportPage({ role }: { role: UserRole }) {
         <section className="panel">
           <div className="panel__header">
             <div>
-              <p className="section-kicker">Penelusuran Sumber Data</p>
               <h2>Proporsi Data Live vs Import</h2>
             </div>
           </div>
@@ -356,7 +350,6 @@ export function ReportPage({ role }: { role: UserRole }) {
       <section className="panel">
         <div className="panel__header">
           <div>
-            <p className="section-kicker">Cuplikan Detail Data</p>
             <h2>Data Pengukuran Periode {days} Hari (Maks. 100 Terbaru)</h2>
           </div>
           <span className="subtle-chip">{report?.records.length ?? 0} baris ditampilkan</span>

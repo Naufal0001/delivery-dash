@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { CalorieBurnPanel } from "../components/CalorieBurnPanel";
 import { HeartRatePanel } from "../components/HeartRatePanel";
 import { Icon } from "../components/Icon";
 import { RecentActivity } from "../components/RecentActivity";
-import { SessionCard } from "../components/SessionCard";
 import { SessionChart } from "../components/SessionChart";
 import { StatCard } from "../components/StatCard";
 import type { LiveChartPoint } from "../components/charts/LiveScrollingChart";
@@ -214,13 +212,15 @@ export function DashboardPage({
           active={sessionActive}
           calories={liveCalories}
           caloriesPerMinute={liveCaloriesPerMinute}
-          elapsedSeconds={elapsedSeconds}
           history={calorieHistory}
           lastSession={latestSession}
         />
         <HeartRatePanel
           active={sessionActive}
           bpm={hasBpm ? liveData!.bpm : null}
+          durationSeconds={
+            sessionActive ? elapsedSeconds : (latestSession?.durationSec ?? 0)
+          }
           history={bpmHistory}
         />
       </div>
@@ -229,36 +229,12 @@ export function DashboardPage({
         <section className="panel" aria-labelledby="last-session-chart-title">
           <div className="panel__header">
             <div>
-              <p className="section-kicker">Hasil Sesi Terakhir</p>
               <h2 id="last-session-chart-title">Grafik Per Data Sensor</h2>
             </div>
-            <Link className="ghost-button" to="/history">
-              Riwayat Sesi →
-            </Link>
           </div>
           <SessionChart sessionId={latestSession.sessionId} />
         </section>
       )}
-
-      <section aria-label="Detail Monitoring">
-        <p className="section-kicker">Detail Monitoring</p>
-        <div className="dashboard-quicklinks">
-          <Link className="cr-detail-link" to="/sensor/bpm">
-            Sensor BPM →
-          </Link>
-          <Link className="cr-detail-link" to="/sensor/rpm">
-            Sensor RPM →
-          </Link>
-          <Link className="cr-detail-link" to="/sensor/weight">
-            Sensor Weight →
-          </Link>
-          <Link className="cr-detail-link" to="/report">
-            Laporan Saya →
-          </Link>
-        </div>
-      </section>
-
-      <SessionCard active={sessionActive} />
 
       <RecentActivity session={latestSession} />
     </div>

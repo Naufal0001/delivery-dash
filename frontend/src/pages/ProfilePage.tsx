@@ -94,7 +94,6 @@ export function ProfilePage({
           <Icon name="profile" size={27} />
         </div>
         <div>
-          <p className="section-kicker">Personal details</p>
           <h2>My Profile</h2>
           <p>Data profil disimpan di server dan dipakai untuk menghitung kalori sesi Anda.</p>
         </div>
