@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLanguage } from '../i18n/LanguageContext'
 import { Icon } from '../components/Icon'
 import { SessionChart } from '../components/SessionChart'
 import { StatCard } from '../components/StatCard'
@@ -33,6 +34,7 @@ export function AdminDashboardPage({
   onLogout: () => void
   embedded?: boolean
 }) {
+  const { t } = useLanguage()
   const [overview, setOverview] = useState<AdminOverview | null>(null)
   const [sessions, setSessions] = useState<SessionSummary[]>([])
   const [users, setUsers] = useState<ServerProfile[]>([])
@@ -189,13 +191,13 @@ export function AdminDashboardPage({
             <span className="brand-mark">
               <Icon name="bike" size={22} />
             </span>
-            <h1>Admin Panel</h1>
+            <h1>{t('Panel Admin', 'Admin Panel')}</h1>
           </div>
           <div className="topbar__actions">
             <span className="subtle-chip">{admin.name}</span>
             <button className="logout-button" onClick={onLogout} type="button">
               <Icon name="logout" size={18} />
-              <span>Logout</span>
+              <span>{t('Keluar', 'Logout')}</span>
             </button>
           </div>
         </header>
@@ -205,7 +207,7 @@ export function AdminDashboardPage({
         {error && (
           <div className="app-notice" role="alert">
             <span>{error}</span>
-            <button aria-label="Tutup pesan" onClick={() => setError('')} type="button">
+            <button aria-label={t('Tutup pesan', 'Close message')} onClick={() => setError('')} type="button">
               ×
             </button>
           </div>
@@ -213,23 +215,23 @@ export function AdminDashboardPage({
 
         <div className="stats-grid">
           <StatCard
-            detail="Akun rider terdaftar"
+            detail={t('Akun pengendara terdaftar', 'Registered rider accounts')}
             icon="profile"
-            label="Users"
+            label={t('Pengguna', 'Users')}
             unit=""
             value={overview ? String(overview.totalUsers) : '--'}
           />
           <StatCard
-            detail={overview ? `${overview.abandonedSessions} ditutup otomatis` : '-'}
+            detail={overview ? `${overview.abandonedSessions} ${t('ditutup otomatis', 'auto-closed')}` : '-'}
             icon="history"
-            label="Sessions"
+            label={t('Sesi', 'Sessions')}
             unit=""
             value={overview ? String(overview.totalSessions) : '--'}
           />
           <StatCard
-            detail="Sesi selesai normal"
+            detail={t('Sesi selesai normal', 'Completed normally')}
             icon="score"
-            label="Completed"
+            label={t('Selesai', 'Completed')}
             unit=""
             value={overview ? String(overview.completedSessions) : '--'}
           />
@@ -241,9 +243,9 @@ export function AdminDashboardPage({
             value={!mqtt ? '--' : !mqtt.enabled ? 'Off' : mqtt.mqttConnected ? 'Online' : 'Offline'}
           />
           <StatCard
-            detail={mqtt?.lastMessageAt ? `Terakhir ${formatSessionDate(mqtt.lastMessageAt)}` : 'Belum ada data'}
+            detail={mqtt?.lastMessageAt ? `${t('Terakhir', 'Last')} ${formatSessionDate(mqtt.lastMessageAt)}` : t('Belum ada data', 'No data yet')}
             icon="heart"
-            label="Sensor data"
+            label={t('Data sensor', 'Sensor data')}
             unit="msg"
             value={mqtt ? String(mqtt.messageCount) : '--'}
           />
@@ -254,12 +256,19 @@ export function AdminDashboardPage({
             <span className={`status-dot ${active ? 'status-dot--active' : 'status-dot--neutral'}`} />
           </div>
           <div className="session-card__content">
-            <p className="section-kicker">Status sepeda</p>
-            <h2>{active ? `Dipakai ${active.userName} (sesi #${active.sessionId})` : 'Sepeda tersedia'}</h2>
+            <p className="section-kicker">{t('Status sepeda', 'Bike status')}</p>
+            <h2>
+              {active
+                ? t(`Dipakai ${active.userName} (sesi #${active.sessionId})`, `In use by ${active.userName} (session #${active.sessionId})`)
+                : t('Sepeda tersedia', 'Bike available')}
+            </h2>
             <p>
               {active
-                ? `Mulai ${formatSessionDate(active.startTime)}. Akhiri paksa jika rider lupa menekan Stop.`
-                : 'Tidak ada sesi aktif.'}
+                ? t(
+                    `Mulai ${formatSessionDate(active.startTime)}. Akhiri paksa jika pengendara lupa menekan Stop.`,
+                    `Started ${formatSessionDate(active.startTime)}. Force stop if rider forgot to press Stop.`,
+                  )
+                : t('Tidak ada sesi aktif.', 'No active session.')}
             </p>
           </div>
           {active && (
@@ -269,7 +278,7 @@ export function AdminDashboardPage({
               onClick={() => forceStop(active.sessionId)}
               type="button"
             >
-              Akhiri paksa
+              {t('Akhiri paksa', 'Force stop')}
             </button>
           )}
         </section>

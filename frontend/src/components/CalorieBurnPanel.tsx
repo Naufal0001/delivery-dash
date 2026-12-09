@@ -1,3 +1,4 @@
+import { useLanguage } from "../i18n/LanguageContext";
 import type { SessionSummary } from "../types";
 import { formatNumber } from "../utils/formatters";
 import { Icon } from "./Icon";
@@ -19,6 +20,7 @@ export function CalorieBurnPanel({
   history: LiveChartPoint[];
   lastSession: SessionSummary | null;
 }) {
+  const { t } = useLanguage();
   const showingLastSession = !active && lastSession !== null;
   const displayCalories = active
     ? calories
@@ -32,10 +34,19 @@ export function CalorieBurnPanel({
       : null;
 
   const subtitle = active
-    ? "Estimasi berjalan dari rata-rata BPM, RPM, dan profil pengguna."
+    ? t(
+        "Estimasi berjalan dari rata-rata BPM, RPM, dan profil pengguna.",
+        "Live estimate from average BPM, RPM, and user profile.",
+      )
     : showingLastSession
-      ? "Ringkasan kalori dari sesi bersepeda terakhir yang tersimpan."
-      : "Mulai sesi dari web atau nyalakan game/RFID untuk melihat kalori secara live.";
+      ? t(
+          "Ringkasan kalori dari sesi bersepeda terakhir yang tersimpan.",
+          "Calorie summary from the last saved cycling session.",
+        )
+      : t(
+          "Mulai sesi dari web atau nyalakan game/RFID untuk melihat kalori secara live.",
+          "Start a session from the web or activate game/RFID to view live calories.",
+        );
 
   return (
     <section
@@ -48,17 +59,17 @@ export function CalorieBurnPanel({
             <Icon name="flame" size={24} />
           </span>
           <div>
-            <h2 id="calorie-panel-title">Kalori Terbakar</h2>
+            <h2 id="calorie-panel-title">{t("Kalori Terbakar", "Calories Burned")}</h2>
           </div>
         </div>
         <span
           className={`cr-pill ${active ? "cr-pill--ok" : "cr-pill--neutral"}`}
         >
           {active
-            ? "Sedang membakar"
+            ? t("Sedang membakar", "Burning")
             : showingLastSession
-              ? "Sesi terakhir"
-              : "Belum mulai"}
+              ? t("Sesi terakhir", "Last session")
+              : t("Belum mulai", "Not started")}
         </span>
       </div>
 
@@ -76,10 +87,10 @@ export function CalorieBurnPanel({
 
       <div className="calorie-panel__metrics">
         <div>
-          <span>Laju pembakaran</span>
+          <span>{t("Laju pembakaran", "Burn rate")}</span>
           <strong>
             {displayPerMinute !== null
-              ? `${formatNumber(displayPerMinute)} kcal/menit`
+              ? `${formatNumber(displayPerMinute)} ${t("kcal/menit", "kcal/min")}`
               : "--"}
           </strong>
         </div>
@@ -90,8 +101,14 @@ export function CalorieBurnPanel({
           color="#b42318"
           emptyText={
             active
-              ? "Menunggu data sensor untuk menghitung kalori…"
-              : "Grafik kalori akan muncul saat sesi bersepeda berjalan."
+              ? t(
+                  "Menunggu data sensor untuk menghitung kalori…",
+                  "Waiting for sensor data to calculate calories…",
+                )
+              : t(
+                  "Grafik kalori akan muncul saat sesi bersepeda berjalan.",
+                  "Calorie chart will appear while a cycling session is active.",
+                )
           }
           height={180}
           maxPoints={60}
@@ -103,9 +120,10 @@ export function CalorieBurnPanel({
       <p className="calorie-panel__note">
         <Icon name="activity" size={16} />
         <span>
-          Estimasi memakai rumus Keytel (jika BPM valid) atau MET berdasarkan
-          intensitas RPM. Angka bersifat perkiraan dan dipengaruhi berat badan,
-          umur, serta gender di profil.
+          {t(
+            "Estimasi memakai rumus Keytel (jika BPM valid) atau MET berdasarkan intensitas RPM. Angka bersifat perkiraan dan dipengaruhi berat badan, umur, serta gender di profil.",
+            "Estimated using the Keytel formula (when BPM is valid) or MET based on RPM intensity. Values are approximate and depend on weight, age, and gender in your profile.",
+          )}
         </span>
       </p>
     </section>

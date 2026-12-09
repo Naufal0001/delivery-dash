@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../i18n/LanguageContext";
 import { Icon } from "../components/Icon";
 import { ApiError } from "../services/apiClient";
 import {
@@ -16,6 +17,7 @@ export function AuthPage({
   onLogin: (user: AuthUser) => void;
   notice?: string;
 }) {
+  const { t } = useLanguage();
   const [method, setMethod] = useState<"password" | "rfid">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -115,29 +117,31 @@ export function AuthPage({
           </span>
           <div>
             <strong>DeliveryDash</strong>
-            <small>Bicycle activity monitor</small>
+            <small>{t("Pemantau aktivitas bersepeda", "Bicycle activity monitor")}</small>
           </div>
         </div>
         <div className="auth-brand-panel__copy">
-          <p className="section-kicker">Ride. Deliver. Progress.</p>
-          <h1>Your cycling activity, all in one place.</h1>
+          <p className="section-kicker">{t("Kayuh. Antar. Berkembang.", "Ride. Deliver. Progress.")}</p>
+          <h1>{t("Aktivitas bersepeda Anda, semua dalam satu tempat.", "Your cycling activity, all in one place.")}</h1>
           <p>
-            Satu pintu akses untuk memantau aktivitas latihan pengguna maupun
-            pengelolaan sistem.
+            {t(
+              "Satu pintu akses untuk memantau aktivitas latihan pengguna maupun pengelolaan sistem.",
+              "A single portal to monitor user workout activity and manage the system.",
+            )}
           </p>
         </div>
         <div className="auth-brand-panel__status">
           <span className="status-dot" />
-          Connected to Backend API
+          {t("Terhubung ke API Backend", "Connected to Backend API")}
         </div>
       </section>
 
       <main className="auth-main">
         <section className="auth-card" aria-labelledby="auth-title">
           <div className="auth-card__heading">
-            <p className="section-kicker">Welcome back</p>
-            <h2 id="auth-title">Log in to DeliveryDash</h2>
-            <p>Masuk menggunakan akun User atau Admin Anda.</p>
+            <p className="section-kicker">{t("Selamat datang kembali", "Welcome back")}</p>
+            <h2 id="auth-title">{t("Masuk ke DeliveryDash", "Log in to DeliveryDash")}</h2>
+            <p>{t("Masuk menggunakan akun User atau Admin Anda.", "Sign in using your User or Admin account.")}</p>
           </div>
 
           {notice && (
@@ -146,7 +150,7 @@ export function AuthPage({
             </p>
           )}
 
-          <div className="auth-tabs" role="tablist" aria-label="Login method">
+          <div className="auth-tabs" role="tablist" aria-label={t("Metode masuk", "Login method")}>
             <button
               aria-selected={method === "password"}
               className={
@@ -159,7 +163,7 @@ export function AuthPage({
               role="tab"
               type="button"
             >
-              Email & Password
+              {t("Email & Kata Sandi", "Email & Password")}
             </button>
             <button
               aria-selected={method === "rfid"}
@@ -193,13 +197,13 @@ export function AuthPage({
                     <Icon name="rfid" size={36} />
                   </span>
                 </div>
-                <h3>Tempelkan Kartu RFID</h3>
-                <p>Dekatkan kartu ke RFID Reader</p>
+                <h3>{t("Tempelkan Kartu RFID", "Tap RFID Card")}</h3>
+                <p>{t("Dekatkan kartu ke RFID Reader", "Hold card near the RFID Reader")}</p>
               </div>
             </div>
           ) : (
             <div className="auth-form">
-              <label htmlFor="auth-email">Email address</label>
+              <label htmlFor="auth-email">{t("Alamat email", "Email address")}</label>
               <input
                 autoComplete="email"
                 id="auth-email"
@@ -207,12 +211,12 @@ export function AuthPage({
                   setEmail(event.target.value);
                   setError("");
                 }}
-                placeholder="nama@email.com"
+                placeholder={t("nama@email.com", "name@email.com")}
                 type="email"
                 value={email}
               />
 
-              <label htmlFor="auth-password">Password</label>
+              <label htmlFor="auth-password">{t("Kata sandi", "Password")}</label>
               <div className="password-field">
                 <input
                   autoComplete="current-password"
@@ -224,16 +228,16 @@ export function AuthPage({
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !loading) submitManualLogin();
                   }}
-                  placeholder="Masukkan password"
+                  placeholder={t("Masukkan kata sandi", "Enter password")}
                   type={showPassword ? "text" : "password"}
                   value={password}
                 />
                 <button
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("Sembunyikan kata sandi", "Hide password") : t("Tampilkan kata sandi", "Show password")}
                   onClick={() => setShowPassword((value) => !value)}
                   type="button"
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? t("Sembunyikan", "Hide") : t("Tampilkan", "Show")}
                 </button>
               </div>
 
@@ -254,7 +258,7 @@ export function AuthPage({
                 ) : (
                   <Icon name="profile" size={18} />
                 )}
-                <span>{loading ? "Memproses…" : "Log in"}</span>
+                <span>{loading ? t("Memproses…", "Processing…") : t("Masuk", "Log in")}</span>
                 {!loading && <Icon name="chevron" size={17} />}
               </button>
             </div>

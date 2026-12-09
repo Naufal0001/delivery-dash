@@ -1,31 +1,34 @@
+import { useLanguage } from '../i18n/LanguageContext'
 import type { SessionSummary } from '../types'
 import { formatNumber, formatSessionDate, formatStopwatch } from '../utils/formatters'
 import { Icon } from './Icon'
 
 export function RecentActivity({ session }: { session: SessionSummary | null }) {
+  const { t } = useLanguage()
+
   const fields = session
     ? [
-        ['Start time', formatSessionDate(session.startTime)],
-        ['Duration', formatStopwatch(session.durationSec ?? 0)],
-        ['Average heart rate', formatNumber(session.avgBpm, 'BPM')],
-        ['Average weight', formatNumber(session.avgWeightKg ?? session.weightKg, 'kg')],
-        ['Estimated calories burned', formatNumber(session.caloriesKcal, 'kcal')],
+        [t('Waktu mulai', 'Start time'), formatSessionDate(session.startTime)],
+        [t('Durasi', 'Duration'), formatStopwatch(session.durationSec ?? 0)],
+        [t('Rata-rata detak jantung', 'Average heart rate'), formatNumber(session.avgBpm, 'BPM')],
+        [t('Rata-rata berat', 'Average weight'), formatNumber(session.avgWeightKg ?? session.weightKg, 'kg')],
+        [t('Estimasi kalori terbakar', 'Estimated calories burned'), formatNumber(session.caloriesKcal, 'kcal')],
       ]
     : [
-        ['Start time', '--'],
-        ['Duration', '--'],
-        ['Average heart rate', '--'],
-        ['Average weight', '--'],
-        ['Estimated calories burned', '--'],
+        [t('Waktu mulai', 'Start time'), '--'],
+        [t('Durasi', 'Duration'), '--'],
+        [t('Rata-rata detak jantung', 'Average heart rate'), '--'],
+        [t('Rata-rata berat', 'Average weight'), '--'],
+        [t('Estimasi kalori terbakar', 'Estimated calories burned'), '--'],
       ]
 
   return (
     <section className="panel recent-activity" aria-labelledby="recent-title">
       <div className="panel__header">
         <div>
-          <h2 id="recent-title">Recent Activity</h2>
+          <h2 id="recent-title">{t('Aktivitas Terkini', 'Recent Activity')}</h2>
         </div>
-        <span className="subtle-chip">Latest session</span>
+        <span className="subtle-chip">{t('Sesi terakhir', 'Latest session')}</span>
       </div>
       {!session && (
         <div className="empty-state">
@@ -33,12 +36,12 @@ export function RecentActivity({ session }: { session: SessionSummary | null }) 
             <Icon name="calendar" size={27} />
           </span>
           <div>
-            <h3>No cycling activity yet</h3>
-            <p>Complete your first session to see your progress here.</p>
+            <h3>{t('Belum ada aktivitas bersepeda', 'No cycling activity yet')}</h3>
+            <p>{t('Selesaikan sesi pertama Anda untuk melihat progres di sini.', 'Complete your first session to see your progress here.')}</p>
           </div>
         </div>
       )}
-      <div className="activity-fields" aria-label="Session fields">
+      <div className="activity-fields" aria-label={t('Detail sesi', 'Session fields')}>
         {fields.map(([label, value]) => (
           <div className="activity-field" key={label}>
             <span>{label}</span>

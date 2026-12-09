@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../i18n/LanguageContext'
 import { Icon } from '../components/Icon'
 import { MiniSparkline } from '../components/charts/MiniSparkline'
 import { fetchAdminUsersApi, forceStopSessionApi } from '../services/adminService'
@@ -40,6 +41,7 @@ export function ControlRoomPage({
   onAlertsChange?: (count: number) => void
   onMqttChange?: (connected: boolean, enabled: boolean) => void
 }) {
+  const { t } = useLanguage()
   const isAdmin = role === 'ADMIN'
   const [overview, setOverview] = useState<IotOverview | null>(null)
   const [users, setUsers] = useState<ServerProfile[]>([])
@@ -127,12 +129,12 @@ export function ControlRoomPage({
           <div className="cr-header-panel__controls">
             {isAdmin && (
               <label className="inline-select">
-                <span>Filter Rider</span>
+                <span>{t('Filter Pengendara', 'Filter Rider')}</span>
                 <select
                   value={selectedUserId ?? ''}
                   onChange={(e) => setSelectedUserId(e.target.value ? Number(e.target.value) : null)}
                 >
-                  <option value="">Semua Pengguna</option>
+                  <option value="">{t('Semua Pengguna', 'All Users')}</option>
                   {users.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.name}
@@ -154,7 +156,7 @@ export function ControlRoomPage({
                 ) : (
                   <Icon name={activeSessionId ? 'close' : 'bike'} size={18} />
                 )}
-                <span>{workoutBusy ? 'Memproses…' : activeSessionId ? 'Stop Workout' : 'Start Workout'}</span>
+                <span>{workoutBusy ? t('Memproses…', 'Processing…') : activeSessionId ? t('Hentikan Latihan', 'Stop Workout') : t('Mulai Latihan', 'Start Workout')}</span>
               </button>
             )}
           </div>
@@ -162,24 +164,24 @@ export function ControlRoomPage({
 
         <div className="cr-meta-strip">
           <div className="cr-meta-item">
-            <span>Status MQTT</span>
+            <span>{t('Status MQTT', 'MQTT Status')}</span>
             <strong>{!mqtt ? '--' : !mqtt.enabled ? 'Demo (Off)' : mqtt.mqttConnected ? 'Online' : 'Offline'}</strong>
           </div>
           <div className="cr-meta-item">
-            <span>Status ESP Master</span>
+            <span>{t('Status ESP Master', 'ESP Master Status')}</span>
             <strong>{mqtt?.masterStatus ?? '--'}</strong>
           </div>
           <div className="cr-meta-item">
-            <span>Sesi Sepeda</span>
+            <span>{t('Sesi Sepeda', 'Cycling Session')}</span>
             <strong>
               {active
                 ? `#${active.sessionId} • ${active.userName} (${formatStopwatch(elapsedSec)})`
-                : 'Standby / Tersedia'}
+                : t('Siaga / Tersedia', 'Standby / Available')}
             </strong>
           </div>
           <div className="cr-meta-item">
-            <span>Paket Telemetri</span>
-            <strong>{mqtt ? `${mqtt.messageCount} msg (${mqtt.savedToDb} tersimpan)` : '--'}</strong>
+            <span>{t('Paket Telemetri', 'Telemetry Packets')}</span>
+            <strong>{mqtt ? `${mqtt.messageCount} msg (${mqtt.savedToDb} ${t('tersimpan', 'saved')})` : '--'}</strong>
           </div>
           {isAdmin && active && (
             <div className="cr-meta-item">
@@ -189,7 +191,7 @@ export function ControlRoomPage({
                 onClick={() => handleAdminForceStop(active.sessionId)}
                 type="button"
               >
-                Akhiri Paksa Sesi #{active.sessionId}
+                {t(`Akhiri Paksa Sesi #${active.sessionId}`, `Force Stop Session #${active.sessionId}`)}
               </button>
             </div>
           )}
@@ -197,7 +199,7 @@ export function ControlRoomPage({
       </section>
 
       {/* Panel Indikator Peringatan */}
-      <section className="cr-alert-strip" aria-label="Indikator peringatan sistem">
+      <section className="cr-alert-strip" aria-label={t('Indikator peringatan sistem', 'System alert indicators')}>
         {overview && overview.alerts.length > 0 ? (
           overview.alerts.map((al) => (
             <div className={`cr-alert-card cr-alert-card--${al.severity.toLowerCase()}`} key={al.id}>
@@ -212,8 +214,8 @@ export function ControlRoomPage({
           <div className="cr-alert-card cr-alert-card--ok">
             <Icon name="shield" size={18} />
             <div>
-              <strong>Kondisi Sistem Normal</strong>
-              <p>Tidak ada pelanggaran ambang batas sensor maupun gangguan aktif saat ini.</p>
+              <strong>{t('Kondisi Sistem Normal', 'System Normal')}</strong>
+              <p>{t('Tidak ada pelanggaran ambang batas sensor maupun gangguan aktif saat ini.', 'No sensor threshold breaches or active faults at this time.')}</p>
             </div>
           </div>
         )}

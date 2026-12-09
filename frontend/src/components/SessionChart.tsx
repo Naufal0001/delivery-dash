@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLanguage } from "../i18n/LanguageContext";
 import { fetchSessionChartApi } from "../services/sessionService";
 import type { ChartData } from "../types";
 import { formatNumber } from "../utils/formatters";
@@ -46,6 +47,7 @@ function SensorLineChart({
   series: SensorSeries;
   labels: string[];
 }) {
+  const { lang, t } = useLanguage();
   const valid = series.values.filter(
     (value): value is number => value !== null && value !== undefined,
   );
@@ -62,7 +64,9 @@ function SensorLineChart({
           <span>{series.unit}</span>
         </div>
         <p className="chart-message">
-          Data {series.label.toLowerCase()} tidak tersedia untuk sesi ini.
+          {lang === "id"
+            ? `Data ${series.label.toLowerCase()} tidak tersedia untuk sesi ini.`
+            : `${series.label} data is not available for this session.`}
         </p>
       </article>
     );
@@ -143,16 +147,16 @@ function SensorLineChart({
 
       <div className="session-sensor-card__stats">
         <span>
-          Rata-rata <strong>{formatNumber(average, series.unit)}</strong>
+          {t("Rata-rata", "Average")} <strong>{formatNumber(average, series.unit)}</strong>
         </span>
         <span>
           Min <strong>{formatNumber(rawMin, series.unit)}</strong>
         </span>
         <span>
-          Maks <strong>{formatNumber(rawMax, series.unit)}</strong>
+          {t("Maks", "Max")} <strong>{formatNumber(rawMax, series.unit)}</strong>
         </span>
         <span>
-          Titik <strong>{valid.length}</strong>
+          {t("Titik", "Points")} <strong>{valid.length}</strong>
         </span>
       </div>
     </article>
@@ -161,6 +165,7 @@ function SensorLineChart({
 
 /** Grafik per data sensor (BPM, RPM, Weight) untuk satu sesi yang sudah selesai. */
 export function SessionChart({ sessionId }: { sessionId: number }) {
+  const { t } = useLanguage();
   const [data, setData] = useState<ChartData | null>(null);
   const [error, setError] = useState("");
 
@@ -178,30 +183,32 @@ export function SessionChart({ sessionId }: { sessionId: number }) {
 
   if (error)
     return <p className="chart-message chart-message--error">{error}</p>;
-  if (!data) return <p className="chart-message">Memuat grafik…</p>;
+  if (!data) return <p className="chart-message">{t("Memuat grafik…", "Loading chart…")}</p>;
   if (data.labels.length === 0)
     return (
-      <p className="chart-message">Belum ada data sensor untuk sesi ini.</p>
+      <p className="chart-message">
+        {t("Belum ada data sensor untuk sesi ini.", "No sensor data for this session yet.")}
+      </p>
     );
 
   const seriesList: SensorSeries[] = [
     {
       key: "bpm",
-      label: "Detak Jantung",
+      label: t("Detak Jantung", "Heart Rate"),
       unit: "BPM",
       color: "#b42318",
       values: data.bpmData,
     },
     {
       key: "rpm",
-      label: "Kecepatan Kayuhan",
+      label: t("Kecepatan Kayuhan", "Cadence"),
       unit: "RPM",
       color: "#30390d",
       values: data.rpmData,
     },
     {
       key: "weight",
-      label: "Berat Beban",
+      label: t("Berat Badan", "Weight"),
       unit: "kg",
       color: "#2f6fed",
       values: data.weightData ?? [],

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLanguage, type Language } from "../i18n/LanguageContext";
 import { Icon } from "../components/Icon";
 import { PeriodFilterBar } from "../components/PeriodFilterBar";
 import {
@@ -29,7 +30,7 @@ import {
   formatSessionDate,
 } from "../utils/formatters";
 
-const SENSOR_META: Record<
+function getSensorMeta(lang: Language): Record<
   SensorType,
   {
     color: string;
@@ -39,40 +40,50 @@ const SENSOR_META: Record<
     trendTitle: string;
     rawTitle: string;
   }
-> = {
-  bpm: {
-    color: "#b42318",
-    icon: "heart",
-    thresholdLabel: "Ambang Aman BPM",
-    panelTitle: "Detak Jantung (BPM)",
-    trendTitle: "Perubahan BPM Seiring Waktu",
-    rawTitle: "Data Mentah BPM",
-  },
-  rpm: {
-    color: "#30390d",
-    icon: "activity",
-    thresholdLabel: "Referensi RPM",
-    panelTitle: "Kecepatan Kayuhan (RPM)",
-    trendTitle: "Perubahan Kecepatan Kayuhan Seiring Waktu",
-    rawTitle: "Data Mentah RPM",
-  },
-  weight: {
-    color: "#2f6fed",
-    icon: "weight",
-    thresholdLabel: "Batas Beban Maks",
-    panelTitle: "Berat Badan",
-    trendTitle: "Perubahan Berat Badan Seiring Waktu",
-    rawTitle: "Data Mentah Berat Badan",
-  },
-};
+> {
+  const id = lang === "id";
+  return {
+    bpm: {
+      color: "#b42318",
+      icon: "heart",
+      thresholdLabel: id ? "Ambang Aman BPM" : "Safe BPM Threshold",
+      panelTitle: id ? "Detak Jantung (BPM)" : "Heart Rate (BPM)",
+      trendTitle: id ? "Perubahan BPM Seiring Waktu" : "BPM Changes Over Time",
+      rawTitle: id ? "Data Mentah BPM" : "Raw BPM Data",
+    },
+    rpm: {
+      color: "#30390d",
+      icon: "activity",
+      thresholdLabel: id ? "Referensi RPM" : "RPM Reference",
+      panelTitle: id ? "Kecepatan Kayuhan (RPM)" : "Cadence (RPM)",
+      trendTitle: id
+        ? "Perubahan Kecepatan Kayuhan Seiring Waktu"
+        : "Cadence Changes Over Time",
+      rawTitle: id ? "Data Mentah RPM" : "Raw RPM Data",
+    },
+    weight: {
+      color: "#2f6fed",
+      icon: "weight",
+      thresholdLabel: id ? "Batas Beban Maks" : "Max Load Limit",
+      panelTitle: id ? "Berat Badan" : "Weight",
+      trendTitle: id
+        ? "Perubahan Berat Badan Seiring Waktu"
+        : "Weight Changes Over Time",
+      rawTitle: id ? "Data Mentah Berat Badan" : "Raw Weight Data",
+    },
+  };
+}
 
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  NORMAL: { label: "Normal", cls: "cr-pill--ok" },
-  IDLE: { label: "Standby", cls: "cr-pill--neutral" },
-  WARNING: { label: "Waspada", cls: "cr-pill--warn" },
-  CRITICAL: { label: "Melebihi batas", cls: "cr-pill--danger" },
-  NO_DATA: { label: "Belum ada data", cls: "cr-pill--neutral" },
-};
+function getStatusMeta(lang: Language): Record<string, { label: string; cls: string }> {
+  const id = lang === "id";
+  return {
+    NORMAL: { label: "Normal", cls: "cr-pill--ok" },
+    IDLE: { label: id ? "Siaga" : "Standby", cls: "cr-pill--neutral" },
+    WARNING: { label: id ? "Waspada" : "Warning", cls: "cr-pill--warn" },
+    CRITICAL: { label: id ? "Melebihi batas" : "Critical", cls: "cr-pill--danger" },
+    NO_DATA: { label: id ? "Belum ada data" : "No data yet", cls: "cr-pill--neutral" },
+  };
+}
 
 const PAGE_SIZE = 25;
 const REALTIME_RECORDS = 120;
@@ -87,18 +98,19 @@ function SensorRecordsTable({
   records: SensorDetailResponse["records"];
   emptyText: string;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="admin-table-wrap">
       <table className="admin-table">
         <thead>
           <tr>
-            <th>Waktu Pencatatan</th>
+            <th>{t("Waktu Pencatatan", "Recorded At")}</th>
             <th>Device ID</th>
-            <th>Pengguna</th>
-            <th>Nilai</th>
-            <th>Satuan</th>
+            <th>{t("Pengguna", "User")}</th>
+            <th>{t("Nilai", "Value")}</th>
+            <th>{t("Satuan", "Unit")}</th>
             <th>Status</th>
-            <th>Sumber</th>
+            <th>{t("Sumber", "Source")}</th>
           </tr>
         </thead>
         <tbody>
@@ -147,6 +159,7 @@ export function SensorMonitorPage({
   sensorType: SensorType;
   role: UserRole;
 }) {
+  const { lang, t } = useLanguage();
   const isAdmin = role === "ADMIN";
   const [mode, setMode] = useState<SensorMode>("realtime");
   const [days, setDays] = useState<PeriodDays>(7);
@@ -223,10 +236,11 @@ export function SensorMonitorPage({
     setPage(0);
   }, [sensorType, days, source, selectedUserId]);
 
-  const meta = SENSOR_META[sensorType];
+  const meta = getSensorMeta(lang)[sensorType];
+  const statusMap = getStatusMeta(lang);
   const stats = detail?.stats;
   const status =
-    STATUS_META[detail?.status ?? "NO_DATA"] ?? STATUS_META.NO_DATA;
+    statusMap[detail?.status ?? "NO_DATA"] ?? statusMap.NO_DATA;
   const records = detail?.records ?? [];
   const chronological = [...records].reverse();
   const livePoints: LiveChartPoint[] = chronological.map((r) => ({
@@ -265,7 +279,7 @@ export function SensorMonitorPage({
               }
               type="button"
             >
-              Refresh
+              {t("Muat Ulang", "Refresh")}
             </button>
           </div>
         </div>
@@ -273,7 +287,7 @@ export function SensorMonitorPage({
         <div
           className="sensor-mode-tabs"
           role="tablist"
-          aria-label="Mode tampilan sensor"
+          aria-label={t("Mode tampilan sensor", "Sensor view mode")}
         >
           <button
             aria-selected={mode === "realtime"}
@@ -292,7 +306,7 @@ export function SensorMonitorPage({
             role="tab"
             type="button"
           >
-            Historis
+            {t("Historis", "Historical")}
           </button>
         </div>
 
@@ -300,27 +314,27 @@ export function SensorMonitorPage({
           <div className="period-filter-bar">
             <span className="sensor-realtime-note">
               <span className="live-dot" />
-              Data mentah diperbarui otomatis setiap {REALTIME_POLL_MS /
-                1000}{" "}
-              detik
+              {lang === "id"
+                ? `Data mentah diperbarui otomatis setiap ${REALTIME_POLL_MS / 1000} detik`
+                : `Raw data auto-refreshes every ${REALTIME_POLL_MS / 1000} seconds`}
             </span>
             <div className="period-controls-right">
               <label className="inline-select">
-                <span>Sumber</span>
+                <span>{t("Sumber", "Source")}</span>
                 <select
                   value={source}
                   onChange={(e) =>
                     setSource(e.target.value as DataSourceFilter)
                   }
                 >
-                  <option value="ALL">Semua (Live &amp; Import)</option>
-                  <option value="LIVE">Live Sensor</option>
-                  <option value="IMPORT">Hasil Import</option>
+                  <option value="ALL">{t("Semua (Live & Import)", "All (Live & Import)")}</option>
+                  <option value="LIVE">{t("Sensor Live", "Live Sensor")}</option>
+                  <option value="IMPORT">{t("Hasil Import", "Imported Data")}</option>
                 </select>
               </label>
               {isAdmin && (
                 <label className="inline-select">
-                  <span>Pengguna</span>
+                  <span>{t("Pengguna", "User")}</span>
                   <select
                     value={selectedUserId ?? ""}
                     onChange={(e) =>
@@ -329,7 +343,7 @@ export function SensorMonitorPage({
                       )
                     }
                   >
-                    <option value="">Semua Pengguna</option>
+                    <option value="">{t("Semua Pengguna", "All Users")}</option>
                     {users.map((u) => (
                       <option key={u.id} value={u.id}>
                         {u.name}
@@ -372,7 +386,7 @@ export function SensorMonitorPage({
           <section className="panel sensor-live-hero">
             <div className="sensor-live-hero__main">
               <div>
-                <p className="section-kicker">Pembacaan terbaru</p>
+                <p className="section-kicker">{t("Pembacaan terbaru", "Latest reading")}</p>
                 <div className="sensor-live-hero__value">
                   <strong>
                     {detail?.latestValue !== null &&
@@ -385,15 +399,15 @@ export function SensorMonitorPage({
                 <p className="sensor-live-hero__meta">
                   {detail?.lastUpdatedAt ? (
                     <>
-                      Update: {formatSessionDate(detail.lastUpdatedAt)}
+                      {t("Pembaruan", "Updated")}: {formatSessionDate(detail.lastUpdatedAt)}
                       {" • "}
                       Device: {detail.latestDeviceId ?? "-"}
                       {detail.latestSource
-                        ? ` • Sumber: ${detail.latestSource}`
+                        ? ` • ${t("Sumber", "Source")}: ${detail.latestSource}`
                         : ""}
                     </>
                   ) : (
-                    "Belum ada data"
+                    t("Belum ada data", "No data yet")
                   )}
                 </p>
               </div>
@@ -407,13 +421,21 @@ export function SensorMonitorPage({
                 <h2>{meta.trendTitle}</h2>
               </div>
               <span className="subtle-chip">
-                {loading ? "Memuat…" : `${trendPoints.length} pembacaan`}
+                {loading
+                  ? t("Memuat…", "Loading…")
+                  : lang === "id"
+                    ? `${trendPoints.length} pembacaan`
+                    : `${trendPoints.length} readings`}
               </span>
             </div>
             <SensorTrendStats
               points={trendPoints}
               unit={detail?.unit ?? ""}
-              windowLabel={`Dihitung dari ${trendPoints.length} pembacaan terbaru`}
+              windowLabel={
+                lang === "id"
+                  ? `Dihitung dari ${trendPoints.length} pembacaan terbaru`
+                  : `Calculated from ${trendPoints.length} latest readings`
+              }
             />
           </section>
 
@@ -428,7 +450,7 @@ export function SensorMonitorPage({
             </div>
             <LiveScrollingChart
               color={meta.color}
-              emptyText="Menunggu data sensor masuk…"
+              emptyText={t("Menunggu data sensor masuk…", "Waiting for incoming sensor data…")}
               maxPoints={60}
               points={livePoints}
               unit={detail?.unit ?? ""}
@@ -438,14 +460,18 @@ export function SensorMonitorPage({
           <section className="panel">
             <div className="panel__header">
               <div>
-                <h2>Data Mentah Terbaru ({REALTIME_RECORDS} baris terakhir)</h2>
+                <h2>
+                  {lang === "id"
+                    ? `Data Mentah Terbaru (${REALTIME_RECORDS} baris terakhir)`
+                    : `Latest Raw Data (last ${REALTIME_RECORDS} rows)`}
+                </h2>
               </div>
               <span className="subtle-chip">
                 <span className="live-dot" /> Auto-refresh
               </span>
             </div>
             <SensorRecordsTable
-              emptyText="Belum ada data pengukuran pada filter ini."
+              emptyText={t("Belum ada data pengukuran pada filter ini.", "No measurement data for this filter yet.")}
               records={records}
             />
           </section>
@@ -457,10 +483,10 @@ export function SensorMonitorPage({
               detail={
                 detail?.lastUpdatedAt
                   ? formatSessionDate(detail.lastUpdatedAt)
-                  : "Belum ada data"
+                  : t("Belum ada data", "No data yet")
               }
               icon={meta.icon}
-              label="Nilai Terbaru"
+              label={t("Nilai Terbaru", "Latest Value")}
               unit={detail?.unit ?? ""}
               value={
                 detail?.latestValue !== null &&
@@ -470,9 +496,9 @@ export function SensorMonitorPage({
               }
             />
             <StatCard
-              detail={`Periode ${days} hari`}
+              detail={lang === "id" ? `Periode ${days} hari` : `${days}-day period`}
               icon="activity"
-              label="Rata-rata"
+              label={t("Rata-rata", "Average")}
               unit={detail?.unit ?? ""}
               value={
                 stats?.average !== null && stats?.average !== undefined
@@ -481,7 +507,7 @@ export function SensorMonitorPage({
               }
             />
             <StatCard
-              detail="Nilai terendah periode"
+              detail={t("Nilai terendah periode", "Lowest in period")}
               icon="distance"
               label="Minimum"
               unit={detail?.unit ?? ""}
@@ -492,9 +518,9 @@ export function SensorMonitorPage({
               }
             />
             <StatCard
-              detail="Nilai tertinggi periode"
+              detail={t("Nilai tertinggi periode", "Highest in period")}
               icon="flame"
-              label="Maksimum"
+              label={t("Maksimum", "Maximum")}
               unit={detail?.unit ?? ""}
               value={
                 stats?.max !== null && stats?.max !== undefined
@@ -505,14 +531,14 @@ export function SensorMonitorPage({
             <StatCard
               detail={`Live: ${stats?.liveCount ?? 0} • Import: ${stats?.importCount ?? 0}`}
               icon="report"
-              label="Jumlah Data"
-              unit="baris"
+              label={t("Jumlah Data", "Record Count")}
+              unit={t("baris", "rows")}
               value={stats ? String(stats.count) : "--"}
             />
             <StatCard
               detail={detail?.latestDeviceId ?? "ESP32-BIKE-01"}
               icon="time"
-              label="Pembaruan Terakhir"
+              label={t("Pembaruan Terakhir", "Last Updated")}
               unit=""
               value={
                 stats?.lastUpdatedAt
@@ -525,10 +551,16 @@ export function SensorMonitorPage({
           <section className="panel">
             <div className="panel__header">
               <div>
-                <h2>Tren Perubahan {meta.panelTitle}</h2>
+                <h2>
+                  {lang === "id"
+                    ? `Tren Perubahan ${meta.panelTitle}`
+                    : `${meta.panelTitle} Trend`}
+                </h2>
               </div>
               <span className="subtle-chip">
-                {loading ? "Memuat…" : `${detail?.series.length ?? 0} titik`}
+                {loading
+                  ? t("Memuat…", "Loading…")
+                  : `${detail?.series.length ?? 0} ${t("titik", "points")}`}
               </span>
             </div>
             <TrendLineChart
@@ -543,19 +575,27 @@ export function SensorMonitorPage({
           <section className="panel">
             <div className="panel__header">
               <div>
-                <h2>Data Mentah Periode {days} Hari</h2>
+                <h2>
+                  {lang === "id"
+                    ? `Data Mentah Periode ${days} Hari`
+                    : `Raw Data (${days}-Day Period)`}
+                </h2>
               </div>
-              <span className="subtle-chip">{totalRecords} baris</span>
+              <span className="subtle-chip">
+                {totalRecords} {t("baris", "rows")}
+              </span>
             </div>
 
             <SensorRecordsTable
-              emptyText="Tidak ada data pengukuran pada filter ini."
+              emptyText={t("Tidak ada data pengukuran pada filter ini.", "No measurement data for this filter.")}
               records={records}
             />
 
             <div className="raw-table-pagination">
               <span>
-                Menampilkan {pageStart}–{pageEnd} dari {totalRecords} baris
+                {lang === "id"
+                  ? `Menampilkan ${pageStart}–${pageEnd} dari ${totalRecords} baris`
+                  : `Showing ${pageStart}–${pageEnd} of ${totalRecords} rows`}
               </span>
               <div className="pagination">
                 <button
@@ -564,10 +604,10 @@ export function SensorMonitorPage({
                   onClick={() => setPage((current) => Math.max(0, current - 1))}
                   type="button"
                 >
-                  ← Sebelumnya
+                  {t("← Sebelumnya", "← Previous")}
                 </button>
                 <span className="subtle-chip">
-                  Halaman {page + 1} / {totalPages}
+                  {t("Halaman", "Page")} {page + 1} / {totalPages}
                 </span>
                 <button
                   className="ghost-button"
@@ -575,7 +615,7 @@ export function SensorMonitorPage({
                   onClick={() => setPage((current) => current + 1)}
                   type="button"
                 >
-                  Berikutnya →
+                  {t("Berikutnya →", "Next →")}
                 </button>
               </div>
             </div>
@@ -584,10 +624,12 @@ export function SensorMonitorPage({
           <details className="panel sensor-processed">
             <summary>
               <span>
-                <strong>Ringkasan Olahan</strong>
+                <strong>{t("Ringkasan Olahan", "Processed Summary")}</strong>
                 <small>
-                  Rata-rata harian dan distribusi zona (data turunan, bukan data
-                  mentah)
+                  {t(
+                    "Rata-rata harian dan distribusi zona (data turunan, bukan data mentah)",
+                    "Daily averages and zone distribution (derived data, not raw data)",
+                  )}
                 </small>
               </span>
               <Icon name="chevron" size={18} />
@@ -596,7 +638,7 @@ export function SensorMonitorPage({
               <section className="panel">
                 <div className="panel__header">
                   <div>
-                    <h2>Rata-rata per Hari</h2>
+                    <h2>{t("Rata-rata per Hari", "Daily Average")}</h2>
                   </div>
                 </div>
                 <DailyBarChart
@@ -609,11 +651,11 @@ export function SensorMonitorPage({
               <section className="panel">
                 <div className="panel__header">
                   <div>
-                    <h2>Proporsi Zona Pengukuran</h2>
+                    <h2>{t("Proporsi Zona Pengukuran", "Zone Proportion")}</h2>
                   </div>
                 </div>
                 <ZoneDonutChart
-                  centerLabel="Pembacaan"
+                  centerLabel={t("Pembacaan", "Readings")}
                   slices={detail?.distribution ?? []}
                 />
               </section>

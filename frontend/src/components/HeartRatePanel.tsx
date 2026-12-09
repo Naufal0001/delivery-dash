@@ -1,3 +1,4 @@
+import { useLanguage } from "../i18n/LanguageContext";
 import { formatStopwatch } from "../utils/formatters";
 import { Icon } from "./Icon";
 import {
@@ -16,6 +17,7 @@ export function HeartRatePanel({
   durationSeconds: number;
   history: LiveChartPoint[];
 }) {
+  const { t } = useLanguage();
   const hasBpm = active && bpm !== null;
 
   return (
@@ -29,13 +31,13 @@ export function HeartRatePanel({
             <Icon name="heart" size={24} />
           </span>
           <div>
-            <h2 id="heart-panel-title">Heart Rate</h2>
+            <h2 id="heart-panel-title">{t("Detak Jantung", "Heart Rate")}</h2>
           </div>
         </div>
         <span
           className={`cr-pill ${hasBpm ? "cr-pill--ok" : "cr-pill--neutral"}`}
         >
-          {hasBpm ? "Live" : active ? "Menunggu sensor" : "Belum mulai"}
+          {hasBpm ? "Live" : active ? t("Menunggu sensor", "Waiting for sensor") : t("Belum mulai", "Not started")}
         </span>
       </div>
 
@@ -45,13 +47,13 @@ export function HeartRatePanel({
           <span>BPM</span>
         </div>
         <p className="calorie-panel__sub">
-          {hasBpm ? "Live from sensor" : "Waiting for IoT data"}
+          {hasBpm ? t("Langsung dari sensor", "Live from sensor") : t("Menunggu data IoT", "Waiting for IoT data")}
         </p>
       </div>
 
       <div className="calorie-panel__metrics">
         <div>
-          <span>Durasi</span>
+          <span>{t("Durasi", "Duration")}</span>
           <strong>{formatStopwatch(durationSeconds)}</strong>
         </div>
       </div>
@@ -61,8 +63,8 @@ export function HeartRatePanel({
           color="#e11d48"
           emptyText={
             active
-              ? "Menunggu data sensor detak jantung…"
-              : "Grafik BPM akan muncul saat sesi bersepeda berjalan."
+              ? t("Menunggu data sensor detak jantung…", "Waiting for heart rate sensor data…")
+              : t("Grafik BPM akan muncul saat sesi bersepeda berjalan.", "BPM chart will appear while a cycling session is active.")
           }
           height={180}
           maxPoints={60}

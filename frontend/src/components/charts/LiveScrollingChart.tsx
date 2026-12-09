@@ -1,3 +1,4 @@
+import { useLanguage } from "../../i18n/LanguageContext";
 import { formatNumber } from "../../utils/formatters";
 
 export type LiveChartPoint = {
@@ -19,7 +20,7 @@ export function LiveScrollingChart({
   color = "#30390d",
   maxPoints = 60,
   height = 240,
-  emptyText = "Menunggu data sensor…",
+  emptyText,
 }: {
   points: LiveChartPoint[];
   unit: string;
@@ -28,13 +29,14 @@ export function LiveScrollingChart({
   height?: number;
   emptyText?: string;
 }) {
+  const { lang, t } = useLanguage();
   const visible = points.slice(-maxPoints);
 
   if (visible.length === 0) {
     return (
       <div className="live-chart-empty" style={{ minHeight: height }}>
         <span className="live-chart-empty__dot" />
-        <span>{emptyText}</span>
+        <span>{emptyText ?? t("Menunggu data sensor…", "Waiting for sensor data…")}</span>
       </div>
     );
   }
@@ -157,7 +159,9 @@ export function LiveScrollingChart({
       <div className="live-chart__footer">
         <span className="live-chart__live">
           <i />
-          Realtime • {visible.length} titik terakhir
+          {lang === "id"
+            ? `Realtime • ${visible.length} titik terakhir`
+            : `Realtime • Last ${visible.length} points`}
         </span>
         <span className="live-chart__latest">
           {latest.label} • <strong>{formatNumber(latest.value, unit)}</strong>

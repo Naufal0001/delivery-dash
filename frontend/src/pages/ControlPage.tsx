@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLanguage } from "../i18n/LanguageContext";
 import { Icon } from "../components/Icon";
 import {
   fetchControlStatusApi,
@@ -9,6 +10,7 @@ import type { ControlStatusResponse } from "../types";
 import { formatSessionDate } from "../utils/formatters";
 
 export function ControlPage() {
+  const { lang, t } = useLanguage();
   const [status, setStatus] = useState<ControlStatusResponse | null>(null);
   const [automationMode, setAutomationMode] = useState<"AUTO" | "MANUAL">(
     "AUTO",
@@ -139,25 +141,25 @@ export function ControlPage() {
             </span>
             <div>
               <p className="section-kicker">
-                Sub-Dashboard Controlling (Khusus Admin)
+                {t("Sub-Dashboard Controlling (Khusus Admin)", "Controlling Sub-Dashboard (Admin Only)")}
               </p>
-              <h2>Pengendalian Buzzer &amp; Aturan Keselamatan</h2>
+              <h2>{t("Pengendalian Buzzer & Aturan Keselamatan", "Buzzer Control & Safety Rules")}</h2>
             </div>
           </div>
           <span
             className={`cr-pill ${mqtt?.mqttConnected ? "cr-pill--ok" : "cr-pill--warn"}`}
           >
             {!mqtt?.enabled
-              ? "MQTT Demo Mode"
+              ? t("Mode Demo MQTT", "MQTT Demo Mode")
               : mqtt.mqttConnected
-                ? "MQTT Siap Kirim"
-                : "MQTT Terputus"}
+                ? t("MQTT Siap Kirim", "MQTT Ready")
+                : t("MQTT Terputus", "MQTT Disconnected")}
           </span>
         </div>
 
         <div className="cr-meta-strip">
           <div className="cr-meta-item">
-            <span>Topik Kontrol</span>
+            <span>{t("Topik Kontrol", "Control Topic")}</span>
             <strong>
               <code>
                 {mqtt?.controlTopic ?? "itenas/d11/deliverydash/control"}
@@ -165,7 +167,7 @@ export function ControlPage() {
             </strong>
           </div>
           <div className="cr-meta-item">
-            <span>Topik ACK Perangkat</span>
+            <span>{t("Topik ACK Perangkat", "Device ACK Topic")}</span>
             <strong>
               <code>
                 {mqtt?.controlAckTopic ?? "itenas/d11/deliverydash/control/ack"}
@@ -173,15 +175,15 @@ export function ControlPage() {
             </strong>
           </div>
           <div className="cr-meta-item">
-            <span>Ambang Efektif Saat Ini</span>
+            <span>{t("Ambang Efektif Saat Ini", "Current Effective Threshold")}</span>
             <strong>{status?.effectiveBpmThreshold ?? "--"} BPM</strong>
           </div>
           <div className="cr-meta-item">
-            <span>Rider Aktif</span>
+            <span>{t("Pengendara Aktif", "Active Rider")}</span>
             <strong>
               {status?.activeSession
                 ? `${status.activeSession.userName} (MaxHR: ${status.activeUserMaxHr ?? "-"})`
-                : "Tidak ada sesi aktif"}
+                : t("Tidak ada sesi aktif", "No active session")}
             </strong>
           </div>
         </div>
@@ -192,8 +194,8 @@ export function ControlPage() {
         <section className="panel">
           <div className="panel__header">
             <div>
-              <p className="section-kicker">Manual Actuator Control</p>
-              <h2>Kendali Buzzer Peringatan</h2>
+              <p className="section-kicker">{t("Kontrol Aktuator Manual", "Manual Actuator Control")}</p>
+              <h2>{t("Kendali Buzzer Peringatan", "Alert Buzzer Control")}</h2>
             </div>
             <span
               className={`cr-pill ${buzzerOn ? "cr-pill--danger" : "cr-pill--ok"}`}
@@ -209,25 +211,34 @@ export function ControlPage() {
             <div>
               <strong>
                 {buzzerOn
-                  ? "Buzzer Sedang Menyala"
-                  : "Buzzer Dalam Kondisi Mati"}
+                  ? t("Buzzer Sedang Menyala", "Buzzer is Currently ON")
+                  : t("Buzzer Dalam Kondisi Mati", "Buzzer is Currently OFF")}
               </strong>
               <p>
                 {buzzerOn
-                  ? "Peringatan aktif. Pastikan kondisi rider aman sebelum mematikan alarm."
-                  : "Buzzer akan menyala otomatis jika mode AUTO aktif dan BPM melewati batas aman."}
+                  ? t(
+                      "Peringatan aktif. Pastikan kondisi pengendara aman sebelum mematikan alarm.",
+                      "Alert is active. Ensure the rider is safe before turning off the alarm.",
+                    )
+                  : t(
+                      "Buzzer akan menyala otomatis jika mode AUTO aktif dan BPM melewati batas aman.",
+                      "Buzzer will turn on automatically when AUTO mode is active and BPM exceeds the safe threshold.",
+                    )}
               </p>
             </div>
           </div>
 
           <div className="control-form">
             <label htmlFor="buzzer-reason">
-              Catatan / Alasan Perintah (Opsional)
+              {t("Catatan / Alasan Perintah (Opsional)", "Command Note / Reason (Optional)")}
             </label>
             <input
               id="buzzer-reason"
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Contoh: Uji alarm keselamatan / peringatan kelelahan"
+              placeholder={t(
+                "Contoh: Uji alarm keselamatan / peringatan kelelahan",
+                "Example: Safety alarm test / fatigue warning",
+              )}
               type="text"
               value={reason}
             />
@@ -240,7 +251,7 @@ export function ControlPage() {
                 type="button"
               >
                 <Icon name="bell" size={18} />
-                <span>{busyCmd ? "Mengirim…" : "Nyalakan Buzzer"}</span>
+                <span>{busyCmd ? t("Mengirim…", "Sending…") : t("Nyalakan Buzzer", "Turn ON Buzzer")}</span>
               </button>
               <button
                 className="primary-button"

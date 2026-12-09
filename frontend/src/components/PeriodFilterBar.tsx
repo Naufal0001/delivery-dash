@@ -1,12 +1,7 @@
+import { useLanguage } from '../i18n/LanguageContext'
 import type { DataSourceFilter, PeriodDays, ServerProfile } from '../types'
 
-const PERIOD_OPTIONS: Array<{ days: PeriodDays; label: string }> = [
-  { days: 1, label: '1 Hari' },
-  { days: 3, label: '3 Hari' },
-  { days: 7, label: '7 Hari' },
-  { days: 14, label: '14 Hari' },
-  { days: 30, label: '30 Hari' },
-]
+const PERIOD_DAYS: PeriodDays[] = [1, 3, 7, 14, 30]
 
 export function PeriodFilterBar({
   days,
@@ -27,39 +22,41 @@ export function PeriodFilterBar({
   selectedUserId?: number | null
   onUserChange?: (id: number | null) => void
 }) {
+  const { lang, t } = useLanguage()
+
   return (
     <div className="period-filter-bar">
-      <div className="period-pills" role="group" aria-label="Filter periode">
-        {PERIOD_OPTIONS.map((opt) => (
+      <div className="period-pills" role="group" aria-label={t('Filter periode', 'Period filter')}>
+        {PERIOD_DAYS.map((d) => (
           <button
-            className={days === opt.days ? 'period-pill period-pill--active' : 'period-pill'}
-            key={opt.days}
-            onClick={() => onDaysChange(opt.days)}
+            className={days === d ? 'period-pill period-pill--active' : 'period-pill'}
+            key={d}
+            onClick={() => onDaysChange(d)}
             type="button"
           >
-            {opt.label}
+            {lang === 'id' ? `${d} Hari` : `${d} ${d === 1 ? 'Day' : 'Days'}`}
           </button>
         ))}
       </div>
 
       <div className="period-controls-right">
         <label className="inline-select">
-          <span>Sumber</span>
+          <span>{t('Sumber', 'Source')}</span>
           <select value={source} onChange={(e) => onSourceChange(e.target.value as DataSourceFilter)}>
-            <option value="ALL">Semua (Live &amp; Import)</option>
-            <option value="LIVE">Live Sensor</option>
-            <option value="IMPORT">Hasil Import</option>
+            <option value="ALL">{t('Semua (Live & Import)', 'All (Live & Import)')}</option>
+            <option value="LIVE">{t('Sensor Live', 'Live Sensor')}</option>
+            <option value="IMPORT">{t('Hasil Import', 'Imported Data')}</option>
           </select>
         </label>
 
         {isAdmin && onUserChange && (
           <label className="inline-select">
-            <span>Pengguna</span>
+            <span>{t('Pengguna', 'User')}</span>
             <select
               value={selectedUserId ?? ''}
               onChange={(e) => onUserChange(e.target.value ? Number(e.target.value) : null)}
             >
-              <option value="">Semua Pengguna</option>
+              <option value="">{t('Semua Pengguna', 'All Users')}</option>
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name}

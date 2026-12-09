@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLanguage } from '../i18n/LanguageContext'
 import { Icon } from '../components/Icon'
 import { PeriodFilterBar } from '../components/PeriodFilterBar'
 import { StatCard } from '../components/StatCard'
@@ -22,6 +23,7 @@ import type {
 import { formatNumber, formatSessionDate } from '../utils/formatters'
 
 export function ReportPage({ role }: { role: UserRole }) {
+  const { lang, t } = useLanguage()
   const isAdmin = role === 'ADMIN'
   const [sensor, setSensor] = useState<'all' | 'bpm' | 'rpm' | 'weight'>('all')
   const [days, setDays] = useState<PeriodDays>(7)
@@ -121,9 +123,10 @@ export function ReportPage({ role }: { role: UserRole }) {
     <div className="cr-page report-page">
       {/* Header khusus saat Cetak PDF */}
       <div className="print-only-header">
-        <h1>Laporan Data Sensor IoT — DeliveryDash</h1>
+        <h1>{t('Laporan Data Sensor IoT — DeliveryDash', 'IoT Sensor Data Report — DeliveryDash')}</h1>
         <p>
-          Cakupan: {report?.scopeLabel ?? '-'} • Periode: {days} Hari • Sumber: {source} • Dicetak:{' '}
+          {t('Cakupan', 'Scope')}: {report?.scopeLabel ?? '-'} • {t('Periode', 'Period')}: {days}{' '}
+          {t('Hari', 'Days')} • {t('Sumber', 'Source')}: {source} • {t('Dicetak', 'Printed')}:{' '}
           {formatSessionDate(report?.generatedAt)}
         </p>
       </div>
@@ -135,20 +138,24 @@ export function ReportPage({ role }: { role: UserRole }) {
               <Icon name="report" size={22} />
             </span>
             <div>
-              <h2>{isAdmin ? 'Laporan, Export & Import Data IoT' : 'Laporan & Export Data Pribadi'}</h2>
+              <h2>
+                {isAdmin
+                  ? t('Laporan, Export & Import Data IoT', 'IoT Data Reports, Export & Import')
+                  : t('Laporan & Export Data Pribadi', 'Personal Data Report & Export')}
+              </h2>
             </div>
           </div>
           <span className="subtle-chip">{report?.scopeLabel ?? '-'}</span>
         </div>
 
         <div className="report-filter-stack">
-          <div className="period-pills" role="group" aria-label="Pilih sensor">
+          <div className="period-pills" role="group" aria-label={t('Pilih sensor', 'Select sensor')}>
             {(
               [
-                ['all', 'Semua Sensor'],
+                ['all', t('Semua Sensor', 'All Sensors')],
                 ['bpm', 'BPM'],
                 ['rpm', 'RPM'],
-                ['weight', 'Weight'],
+                ['weight', t('Berat', 'Weight')],
               ] as const
             ).map(([val, label]) => (
               <button
@@ -182,7 +189,7 @@ export function ReportPage({ role }: { role: UserRole }) {
             type="button"
           >
             <Icon name="download" size={17} />
-            <span>{busyAction === 'xlsx' ? 'Menyiapkan…' : 'Export Excel (.xlsx)'}</span>
+            <span>{busyAction === 'xlsx' ? t('Menyiapkan…', 'Preparing…') : t('Ekspor Excel (.xlsx)', 'Export Excel (.xlsx)')}</span>
           </button>
 
           <button
@@ -192,12 +199,12 @@ export function ReportPage({ role }: { role: UserRole }) {
             type="button"
           >
             <Icon name="download" size={17} />
-            <span>{busyAction === 'csv' ? 'Menyiapkan…' : 'Export CSV'}</span>
+            <span>{busyAction === 'csv' ? t('Menyiapkan…', 'Preparing…') : t('Ekspor CSV', 'Export CSV')}</span>
           </button>
 
           <button className="primary-button" onClick={() => window.print()} type="button">
             <Icon name="pdf" size={17} />
-            <span>Unduh / Cetak PDF</span>
+            <span>{t('Unduh / Cetak PDF', 'Download / Print PDF')}</span>
           </button>
 
           {isAdmin && (
@@ -209,7 +216,7 @@ export function ReportPage({ role }: { role: UserRole }) {
                 type="button"
               >
                 <Icon name="download" size={17} />
-                <span>{busyAction === 'template' ? 'Mengunduh…' : 'Download Template Excel'}</span>
+                <span>{busyAction === 'template' ? t('Mengunduh…', 'Downloading…') : t('Unduh Template Excel', 'Download Excel Template')}</span>
               </button>
 
               <button
@@ -219,7 +226,7 @@ export function ReportPage({ role }: { role: UserRole }) {
                 type="button"
               >
                 <Icon name="upload" size={17} />
-                <span>{busyAction === 'import' ? 'Mengimpor…' : 'Import Data Excel'}</span>
+                <span>{busyAction === 'import' ? t('Mengimpor…', 'Importing…') : t('Import Data Excel', 'Import Excel Data')}</span>
               </button>
               <input
                 accept=".xlsx"
@@ -251,27 +258,27 @@ export function ReportPage({ role }: { role: UserRole }) {
         <section className="panel no-print">
           <div className="panel__header">
             <div>
-              <h2>Ringkasan Proses Import</h2>
+              <h2>{t('Ringkasan Proses Import', 'Import Summary')}</h2>
             </div>
             <button className="ghost-button" onClick={() => setImportResult(null)} type="button">
-              Tutup
+              {t('Tutup', 'Close')}
             </button>
           </div>
           <div className="cr-meta-strip">
             <div className="cr-meta-item">
-              <span>Total Baris Dibaca</span>
+              <span>{t('Total Baris Dibaca', 'Total Rows Read')}</span>
               <strong>{importResult.totalRows}</strong>
             </div>
             <div className="cr-meta-item">
-              <span>Berhasil Disimpan (IMPORT)</span>
+              <span>{t('Berhasil Disimpan (IMPORT)', 'Successfully Saved (IMPORT)')}</span>
               <strong>{importResult.importedCount}</strong>
             </div>
             <div className="cr-meta-item">
-              <span>Duplikat Dilewati</span>
+              <span>{t('Duplikat Dilewati', 'Duplicates Skipped')}</span>
               <strong>{importResult.duplicateCount}</strong>
             </div>
             <div className="cr-meta-item">
-              <span>Baris Gagal Validasi</span>
+              <span>{t('Baris Gagal Validasi', 'Validation Failed Rows')}</span>
               <strong>{importResult.errorCount}</strong>
             </div>
           </div>
@@ -280,14 +287,14 @@ export function ReportPage({ role }: { role: UserRole }) {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Baris Excel</th>
-                    <th>Alasan Penolakan</th>
+                    <th>{t('Baris Excel', 'Excel Row')}</th>
+                    <th>{t('Alasan Penolakan', 'Rejection Reason')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {importResult.errors.map((err, idx) => (
                     <tr key={`${err.rowNumber}-${idx}`}>
-                      <td>Baris #{err.rowNumber}</td>
+                      <td>{t(`Baris #${err.rowNumber}`, `Row #${err.rowNumber}`)}</td>
                       <td>{err.reason}</td>
                     </tr>
                   ))}
@@ -302,10 +309,10 @@ export function ReportPage({ role }: { role: UserRole }) {
       <div className="stats-grid cr-report-kpi">
         {(report?.sensorSummaries ?? []).map((item) => (
           <StatCard
-            detail={`Min ${formatNumber(item.stats.min)} • Maks ${formatNumber(item.stats.max)} • ${item.stats.count} data`}
+            detail={`Min ${formatNumber(item.stats.min)} • ${t('Maks', 'Max')} ${formatNumber(item.stats.max)} • ${item.stats.count} ${t('data', 'records')}`}
             icon={item.sensorType === 'bpm' ? 'heart' : item.sensorType === 'rpm' ? 'activity' : 'weight'}
             key={item.sensorType}
-            label={`Rata-rata ${item.label.split(' ')[0]}`}
+            label={`${t('Rata-rata', 'Average')} ${item.label.split(' ')[0]}`}
             unit={item.unit}
             value={item.stats.average !== null ? formatNumber(item.stats.average) : '--'}
           />
@@ -313,8 +320,8 @@ export function ReportPage({ role }: { role: UserRole }) {
         <StatCard
           detail={`Live: ${report?.liveCount ?? 0} • Import: ${report?.importCount ?? 0}`}
           icon="report"
-          label="Total Rekaman"
-          unit="baris"
+          label={t('Total Rekaman', 'Total Records')}
+          unit={t('baris', 'rows')}
           value={report ? String(report.totalRows) : loading ? '…' : '0'}
         />
       </div>
@@ -324,7 +331,10 @@ export function ReportPage({ role }: { role: UserRole }) {
         <section className="panel">
           <div className="panel__header">
             <div>
-              <h2>Rata-rata Harian ({sensor === 'all' ? 'BPM Utama' : sensor.toUpperCase()})</h2>
+              <h2>
+                {t('Rata-rata Harian', 'Daily Average')} (
+                {sensor === 'all' ? t('BPM Utama', 'Primary BPM') : sensor.toUpperCase()})
+              </h2>
             </div>
           </div>
           <DailyBarChart buckets={dailyBucketsForChart} unit={chartUnit} />
@@ -333,14 +343,14 @@ export function ReportPage({ role }: { role: UserRole }) {
         <section className="panel">
           <div className="panel__header">
             <div>
-              <h2>Proporsi Data Live vs Import</h2>
+              <h2>{t('Proporsi Data Live vs Import', 'Live vs Imported Data Proportion')}</h2>
             </div>
           </div>
           <ZoneDonutChart
-            centerLabel="Rekaman"
+            centerLabel={t('Rekaman', 'Records')}
             slices={[
-              { label: 'Live Sensor (LIVE)', value: report?.liveCount ?? 0 },
-              { label: 'Hasil Import (IMPORT)', value: report?.importCount ?? 0 },
+              { label: t('Sensor Live (LIVE)', 'Live Sensor (LIVE)'), value: report?.liveCount ?? 0 },
+              { label: t('Hasil Import (IMPORT)', 'Imported Data (IMPORT)'), value: report?.importCount ?? 0 },
             ]}
           />
         </section>
@@ -350,28 +360,39 @@ export function ReportPage({ role }: { role: UserRole }) {
       <section className="panel">
         <div className="panel__header">
           <div>
-            <h2>Data Pengukuran Periode {days} Hari (Maks. 100 Terbaru)</h2>
+            <h2>
+              {lang === 'id'
+                ? `Data Pengukuran Periode ${days} Hari (Maks. 100 Terbaru)`
+                : `Measurement Data (${days}-Day Period, Max 100 Latest)`}
+            </h2>
           </div>
-          <span className="subtle-chip">{report?.records.length ?? 0} baris ditampilkan</span>
+          <span className="subtle-chip">
+            {report?.records.length ?? 0} {t('baris ditampilkan', 'rows shown')}
+          </span>
         </div>
 
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Waktu</th>
+                <th>{t('Waktu', 'Time')}</th>
                 <th>Device ID</th>
-                <th>Pengguna</th>
+                <th>{t('Pengguna', 'User')}</th>
                 <th>BPM</th>
                 <th>RPM</th>
-                <th>Weight</th>
-                <th>Sumber</th>
+                <th>{t('Berat', 'Weight')}</th>
+                <th>{t('Sumber', 'Source')}</th>
               </tr>
             </thead>
             <tbody>
               {(!report || report.records.length === 0) && (
                 <tr>
-                  <td colSpan={7}>Belum ada data tersedia untuk periode dan filter yang dipilih.</td>
+                  <td colSpan={7}>
+                    {t(
+                      'Belum ada data tersedia untuk periode dan filter yang dipilih.',
+                      'No data available for the selected period and filter.',
+                    )}
+                  </td>
                 </tr>
               )}
               {report?.records.map((r) => (

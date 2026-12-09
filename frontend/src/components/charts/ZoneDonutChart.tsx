@@ -1,3 +1,5 @@
+import { useLanguage } from '../../i18n/LanguageContext'
+
 const COLORS = ['#4b610f', '#2f6fed', '#d97706', '#b42318', '#6f746c']
 
 export type DonutSlice = {
@@ -8,15 +10,16 @@ export type DonutSlice = {
 export function ZoneDonutChart({
   slices,
   centerLabel = 'Total',
-  emptyText = 'Belum ada distribusi data.',
+  emptyText,
 }: {
   slices: DonutSlice[]
   centerLabel?: string
   emptyText?: string
 }) {
+  const { t } = useLanguage()
   const total = slices.reduce((sum, s) => sum + s.value, 0)
   if (total === 0) {
-    return <p className="chart-message">{emptyText}</p>
+    return <p className="chart-message">{emptyText ?? t('Belum ada distribusi data.', 'No data distribution yet.')}</p>
   }
 
   const size = 180

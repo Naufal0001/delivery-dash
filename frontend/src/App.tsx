@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LanguageProvider, useLanguage, type Language } from "./i18n/LanguageContext";
+import { ThemeProvider } from "./theme/ThemeContext";
 import {
   BrowserRouter,
   Navigate,
@@ -82,34 +84,42 @@ function toActive(session: {
   };
 }
 
-function resolvePageTitle(pathname: string, isAdmin: boolean): string {
+function resolvePageTitle(pathname: string, isAdmin: boolean, lang: Language): string {
+  const id = lang === "id";
   switch (pathname) {
     case "/dashboard":
-      return isAdmin ? "IoT Control Room" : "Dashboard";
+      return isAdmin ? (id ? "Ruang Kontrol IoT" : "IoT Control Room") : "Dashboard";
     case "/sensor/bpm":
-      return "Monitoring Sensor BPM";
+      return id ? "Monitoring Sensor BPM" : "BPM Sensor Monitoring";
     case "/sensor/rpm":
-      return "Monitoring Sensor RPM";
+      return id ? "Monitoring Sensor RPM" : "RPM Sensor Monitoring";
     case "/sensor/weight":
-      return "Monitoring Sensor Weight";
+      return id ? "Monitoring Sensor Berat" : "Weight Sensor Monitoring";
     case "/control":
-      return "Controlling Buzzer";
+      return id ? "Kontrol Buzzer" : "Buzzer Control";
     case "/report":
-      return isAdmin ? "Laporan & Pengolahan Data" : "Laporan Data Pribadi";
+      return isAdmin
+        ? id
+          ? "Laporan & Pengolahan Data"
+          : "Data Reports & Processing"
+        : id
+          ? "Laporan Data Pribadi"
+          : "Personal Data Report";
     case "/admin":
-      return "Admin Panel";
+      return id ? "Panel Admin" : "Admin Panel";
     case "/history":
-      return "Activity History";
+      return id ? "Riwayat Aktivitas" : "Activity History";
     case "/calculator":
-      return "Calorie Calculator";
+      return id ? "Kalkulator Kalori" : "Calorie Calculator";
     case "/profile":
-      return "My Profile";
+      return id ? "Profil Saya" : "My Profile";
     default:
-      return "IoT Control Room";
+      return id ? "Ruang Kontrol IoT" : "IoT Control Room";
   }
 }
 
 function AppShell() {
+  const { lang, t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const [authUser, setAuthUser] = useState<AuthUser | null>(() =>
@@ -338,7 +348,7 @@ function AppShell() {
   }
 
   const isAdmin = authUser.role === "ADMIN";
-  const pageTitle = resolvePageTitle(location.pathname, isAdmin);
+  const pageTitle = resolvePageTitle(location.pathname, isAdmin, lang);
 
   return (
     <div className="app-shell">
@@ -461,7 +471,7 @@ function AppShell() {
             <Route
               element={
                 !isAdmin ? (
-                  <ProfilePage onSave={saveProfile} profile={profile} />
+                  <ProfilePage onLogout={handleLogout} onSave={saveProfile} profile={profile} />
                 ) : (
                   <Navigate replace to="/dashboard" />
                 )
@@ -479,8 +489,12 @@ function AppShell() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AppShell />
-    </BrowserRouter>
+    <ThemeProvider>
+      <LanguageProvider>
+        <BrowserRouter>
+          <AppShell />
+        </BrowserRouter>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }

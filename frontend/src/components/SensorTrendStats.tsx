@@ -1,3 +1,4 @@
+import { useLanguage } from "../i18n/LanguageContext";
 import { formatNumber } from "../utils/formatters";
 
 export type TrendPoint = {
@@ -24,10 +25,14 @@ export function SensorTrendStats({
   unit: string;
   windowLabel?: string;
 }) {
+  const { lang, t } = useLanguage();
   if (points.length === 0) {
     return (
       <div className="trend-stats-empty">
-        Statistik tren akan muncul setelah ada minimal dua pembacaan sensor.
+        {t(
+          "Statistik tren akan muncul setelah ada minimal dua pembacaan sensor.",
+          "Trend statistics will appear once at least two sensor readings are available.",
+        )}
       </div>
     );
   }
@@ -53,7 +58,11 @@ export function SensorTrendStats({
           ? "down"
           : "flat";
   const trendLabel =
-    trend === "up" ? "Naik" : trend === "down" ? "Turun" : "Stabil";
+    trend === "up"
+      ? t("Naik", "Rising")
+      : trend === "down"
+        ? t("Turun", "Falling")
+        : t("Stabil", "Stable");
   const trendSymbol = trend === "up" ? "↑" : trend === "down" ? "↓" : "→";
 
   const withTime = points.filter(
@@ -81,61 +90,72 @@ export function SensorTrendStats({
   return (
     <div className="trend-stats-grid">
       <article className={`trend-stat trend-stat--${trend}`}>
-        <span className="trend-stat__label">Arah tren</span>
+        <span className="trend-stat__label">{t("Arah tren", "Trend direction")}</span>
         <strong className="trend-stat__value">
           <span className="trend-stat__arrow">{trendSymbol}</span>
           {trendLabel}
         </strong>
         <p>
           {delta !== null
-            ? `Δ ${signed(delta)} ${unit} dari pembacaan sebelumnya`
-            : "Butuh minimal dua pembacaan"}
+            ? lang === "id"
+              ? `Δ ${signed(delta)} ${unit} dari pembacaan sebelumnya`
+              : `Δ ${signed(delta)} ${unit} from previous reading`
+            : t("Butuh minimal dua pembacaan", "Needs at least two readings")}
         </p>
       </article>
 
       <article className="trend-stat">
-        <span className="trend-stat__label">Laju perubahan</span>
+        <span className="trend-stat__label">{t("Laju perubahan", "Rate of change")}</span>
         <strong className="trend-stat__value">
           {ratePerMinute !== null
-            ? `${signed(ratePerMinute)} ${unit}/menit`
+            ? `${signed(ratePerMinute)} ${unit}/${t("menit", "min")}`
             : "--"}
         </strong>
         <p>
           {windowLabel ??
-            "Dihitung dari selisih titik pertama dan terakhir jendela data"}
+            t(
+              "Dihitung dari selisih titik pertama dan terakhir jendela data",
+              "Calculated from the difference between first and last points in the window",
+            )}
         </p>
       </article>
 
       <article className="trend-stat">
-        <span className="trend-stat__label">Rata-rata jendela</span>
+        <span className="trend-stat__label">{t("Rata-rata jendela", "Window average")}</span>
         <strong className="trend-stat__value">
           {formatNumber(average, unit)}
         </strong>
-        <p>{values.length} pembacaan terakhir</p>
+        <p>
+          {lang === "id"
+            ? `${values.length} pembacaan terakhir`
+            : `Last ${values.length} readings`}
+        </p>
       </article>
 
       <article className="trend-stat">
-        <span className="trend-stat__label">Rentang</span>
+        <span className="trend-stat__label">{t("Rentang", "Range")}</span>
         <strong className="trend-stat__value">
           {formatNumber(min, "", 1)} – {formatNumber(max, unit, 1)}
         </strong>
-        <p>Selisih {formatNumber(span, unit)}</p>
+        <p>
+          {t("Selisih", "Spread")} {formatNumber(span, unit)}
+        </p>
       </article>
 
       <article className="trend-stat">
-        <span className="trend-stat__label">Volatilitas</span>
+        <span className="trend-stat__label">{t("Volatilitas", "Volatility")}</span>
         <strong className="trend-stat__value">
           {formatNumber(volatility, unit, 1)}
         </strong>
-        <p>Standar deviasi jendela data</p>
+        <p>{t("Standar deviasi jendela data", "Standard deviation of data window")}</p>
       </article>
 
       <article className="trend-stat">
-        <span className="trend-stat__label">Perubahan relatif</span>
+        <span className="trend-stat__label">{t("Perubahan relatif", "Relative change")}</span>
         <strong className="trend-stat__value">
           {percentChange !== null ? `${signed(percentChange)}%` : "--"}
         </strong>
-        <p>Dibanding pembacaan tepat sebelumnya</p>
+        <p>{t("Dibanding pembacaan tepat sebelumnya", "Compared to the immediately preceding reading")}</p>
       </article>
     </div>
   );

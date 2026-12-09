@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLanguage } from "../i18n/LanguageContext";
 import { CalorieBurnPanel } from "../components/CalorieBurnPanel";
 import { HeartRatePanel } from "../components/HeartRatePanel";
 import { Icon } from "../components/Icon";
@@ -35,6 +36,7 @@ export function DashboardPage({
   busy: boolean;
   onToggleWorkout: () => void;
 }) {
+  const { lang, t } = useLanguage();
   const sessionActive = workoutStartedAt !== null && activeSessionId !== null;
   const [now, setNow] = useState(() => Date.now());
   const [liveData, setLiveData] = useState<LiveTelemetry | null>(null);
@@ -135,35 +137,37 @@ export function DashboardPage({
     detail: string;
   }> = [
     {
-      label: "Weight",
+      label: t("Berat Badan", "Weight"),
       value: hasWeight
         ? formatNumber(liveData!.weightKg)
         : profile.weight || "--",
       unit: "kg",
       icon: "weight",
       detail: hasWeight
-        ? "Live from sensor"
+        ? t("Langsung dari sensor", "Live from sensor")
         : profile.weight
-          ? "From your profile"
-          : "Add weight in profile",
+          ? t("Dari profil Anda", "From your profile")
+          : t("Tambahkan berat di profil", "Add weight in profile"),
     },
     {
-      label: "Speed",
+      label: t("Kecepatan", "Speed"),
       value: hasRpm ? rpmToKmh(liveData!.rpm!).toFixed(1) : "--",
       unit: "km/h",
       icon: "distance",
-      detail: hasRpm ? `${liveData!.rpm} RPM live` : "Waiting for IoT data",
+      detail: hasRpm
+        ? `${liveData!.rpm} RPM live`
+        : t("Menunggu data IoT", "Waiting for IoT data"),
     },
     {
-      label: "Time",
+      label: t("Waktu", "Time"),
       value: formatStopwatch(elapsedSeconds),
       unit: "",
       icon: "time",
       detail: sessionActive
-        ? `Session #${activeSessionId}`
+        ? `${t("Sesi", "Session")} #${activeSessionId}`
         : latestSession
-          ? "Last session duration"
-          : "Starts with your workout",
+          ? t("Durasi sesi terakhir", "Last session duration")
+          : t("Dimulai saat latihan", "Starts with your workout"),
     },
   ];
 
@@ -172,13 +176,15 @@ export function DashboardPage({
       <section aria-labelledby="stats-title">
         <div className="section-heading section-heading--workout">
           <div>
-            <p className="section-kicker">Workout session</p>
-            <h2 id="stats-title">Activity Statistics</h2>
+            <p className="section-kicker">{t("Sesi latihan", "Workout session")}</p>
+            <h2 id="stats-title">{t("Statistik Aktivitas", "Activity Statistics")}</h2>
           </div>
           <span className="data-note">
             {sessionActive
-              ? `Active DB Session #${activeSessionId} • ${liveData?.totalPoints ?? 0} data points`
-              : "IoT values appear when available"}
+              ? lang === "id"
+                ? `Sesi DB Aktif #${activeSessionId} • ${liveData?.totalPoints ?? 0} titik data`
+                : `Active DB Session #${activeSessionId} • ${liveData?.totalPoints ?? 0} data points`
+              : t("Nilai IoT muncul saat tersedia", "IoT values appear when available")}
           </span>
         </div>
         <div className="stats-grid stats-grid--center">
@@ -199,10 +205,10 @@ export function DashboardPage({
           )}
           <span>
             {busy
-              ? "Memproses…"
+              ? t("Memproses…", "Processing…")
               : sessionActive
-                ? "Stop Session"
-                : "Start Workout"}
+                ? t("Hentikan Sesi", "Stop Session")
+                : t("Mulai Latihan", "Start Workout")}
           </span>
         </button>
       </section>
@@ -229,7 +235,7 @@ export function DashboardPage({
         <section className="panel" aria-labelledby="last-session-chart-title">
           <div className="panel__header">
             <div>
-              <h2 id="last-session-chart-title">Grafik Per Data Sensor</h2>
+              <h2 id="last-session-chart-title">{t("Grafik Per Data Sensor", "Chart by Sensor Data")}</h2>
             </div>
           </div>
           <SessionChart sessionId={latestSession.sessionId} />

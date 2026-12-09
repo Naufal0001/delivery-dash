@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { useLanguage } from '../i18n/LanguageContext'
 import type { NavigationItem, UserRole } from '../types'
 import { Icon, IconButton } from './Icon'
 
@@ -20,30 +21,36 @@ export function Sidebar({
   mqttEnabled?: boolean
   onToggle: () => void
 }) {
+  const { t } = useLanguage()
+
   const groups: NavGroup[] = [
     {
-      heading: role === 'ADMIN' ? 'Control Room' : 'Dashboard',
+      heading: role === 'ADMIN' ? t('Ruang Kontrol', 'Control Room') : 'Dashboard',
       items: [
         {
-          label: role === 'ADMIN' ? 'Control Room' : 'Dashboard',
+          label: role === 'ADMIN' ? t('Ruang Kontrol', 'Control Room') : 'Dashboard',
           path: '/dashboard',
           icon: 'dashboard',
         },
       ],
     },
     {
-      heading: 'Monitoring Sensor',
+      heading: t('Monitoring Sensor', 'Sensor Monitoring'),
       items: [
-        { label: 'Sensor BPM', path: '/sensor/bpm', icon: 'heart' },
-        { label: 'Sensor RPM', path: '/sensor/rpm', icon: 'activity' },
-        { label: 'Sensor Weight', path: '/sensor/weight', icon: 'weight' },
+        { label: t('Sensor BPM', 'BPM Sensor'), path: '/sensor/bpm', icon: 'heart' },
+        { label: t('Sensor RPM', 'RPM Sensor'), path: '/sensor/rpm', icon: 'activity' },
+        { label: t('Sensor Berat', 'Weight Sensor'), path: '/sensor/weight', icon: 'weight' },
       ],
     },
     {
-      heading: 'Operasi & Data',
+      heading: t('Operasi & Data', 'Operations & Data'),
       items: [
-        ...(role === 'ADMIN' ? [{ label: 'Controlling Buzzer', path: '/control', icon: 'control' as const }] : []),
-        { label: role === 'ADMIN' ? 'Laporan & Import' : 'Laporan Saya', path: '/report', icon: 'report' },
+        ...(role === 'ADMIN' ? [{ label: t('Kontrol Buzzer', 'Buzzer Control'), path: '/control', icon: 'control' as const }] : []),
+        {
+          label: role === 'ADMIN' ? t('Laporan & Import', 'Reports & Import') : t('Laporan Saya', 'My Reports'),
+          path: '/report',
+          icon: 'report',
+        },
       ],
     },
     {
@@ -51,43 +58,42 @@ export function Sidebar({
       items:
         role === 'ADMIN'
           ? [
-              { label: 'Admin Panel', path: '/admin', icon: 'shield' },
-              { label: 'Calorie Calculator', path: '/calculator', icon: 'calculator' },
+              { label: t('Panel Admin', 'Admin Panel'), path: '/admin', icon: 'shield' },
+              { label: t('Kalkulator Kalori', 'Calorie Calculator'), path: '/calculator', icon: 'calculator' },
             ]
           : [
-              { label: 'Activity History', path: '/history', icon: 'history' },
-              { label: 'Calorie Calculator', path: '/calculator', icon: 'calculator' },
-              { label: 'My Profile', path: '/profile', icon: 'profile' },
+              { label: t('Riwayat Aktivitas', 'Activity History'), path: '/history', icon: 'history' },
+              { label: t('Kalkulator Kalori', 'Calorie Calculator'), path: '/calculator', icon: 'calculator' },
+              { label: t('Profil Saya', 'My Profile'), path: '/profile', icon: 'profile' },
             ],
     },
   ]
 
-  const statusText = mqttEnabled === false ? 'Demo Mode' : mqttConnected ? 'MQTT Online' : 'MQTT Standby'
+  const statusText = mqttEnabled === false ? t('Mode Demo', 'Demo Mode') : mqttConnected ? 'MQTT Online' : t('MQTT Siaga', 'MQTT Standby')
 
   return (
     <>
       {expanded && (
         <button
-          aria-label="Close navigation"
+          aria-label={t('Tutup navigasi', 'Close navigation')}
           className="navigation-scrim"
           onClick={onToggle}
           type="button"
         />
       )}
-      <aside className={`sidebar ${expanded ? 'sidebar--expanded' : ''}`} aria-label="Primary navigation">
+      <aside className={`sidebar ${expanded ? 'sidebar--expanded' : ''}`} aria-label={t('Navigasi utama', 'Primary navigation')}>
         <div className="sidebar__brand">
           <span className="brand-mark">
             <Icon name="bike" size={24} />
           </span>
           <span className="brand-copy">
             <strong>DeliveryDash</strong>
-            <small>IoT Control Room</small>
           </span>
           {expanded && (
             <IconButton
               className="sidebar__close"
               icon="close"
-              label="Collapse navigation"
+              label={t('Ciutkan navigasi', 'Collapse navigation')}
               onClick={onToggle}
             />
           )}
