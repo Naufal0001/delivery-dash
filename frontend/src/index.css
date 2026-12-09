@@ -3419,6 +3419,29 @@ main {
   gap: 8px;
 }
 
+.game-connect__tabs {
+  margin-top: 0;
+}
+
+.game-connect__rfid-box {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  border: 1px dashed #cad9b7;
+  border-radius: 14px;
+  background: #fbfdf8;
+  padding: 16px;
+}
+
+.game-connect__rfid-box .rfid-illustration {
+  width: 112px;
+  height: 112px;
+}
+
+.game-connect__body--rfid {
+  grid-template-columns: minmax(190px, 0.8fr) minmax(0, 1.2fr);
+}
+
 @media (max-width: 720px) {
   .game-connect__body {
     grid-template-columns: 1fr;

@@ -1,6 +1,6 @@
 import type { AuthUser } from '../types'
 
-export const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 const AUTH_STORAGE_KEY = 'deliverydash.auth_user'
 
 /** Event global saat token ditolak server (kedaluwarsa / tidak valid) -> App melakukan logout. */

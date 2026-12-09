@@ -41,7 +41,7 @@ public class MqttTestListener implements MqttCallbackExtended {
 
     @Value("${mqtt.enabled:true}")
     private boolean enabled;
-    @Value("${mqtt.broker:tcp://broker.mosquitto.com:1883}")
+    @Value("${mqtt.broker:tcp://localhost:1883}")
     private String broker;
     @Value("${mqtt.topic.data:itenas/d11/deliverydash/telemetry}")
     private String topicData;

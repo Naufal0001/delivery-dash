@@ -17,5 +17,12 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173, // Port standar Vite (lebih umum & tidak bentrok)
+    proxy: {
+      // Teruskan /api ke backend lokal meski web dibuka dari laptop lain (same-origin, tanpa CORS).
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+    },
   },
 })

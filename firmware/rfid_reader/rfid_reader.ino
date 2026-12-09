@@ -27,10 +27,10 @@
 #include <PubSubClient.h>
 
 // ====== GANTI BAGIAN INI ======
-const char* WIFI_SSID = "GANTI_NAMA_WIFI";
-const char* WIFI_PASSWORD = "GANTI_PASSWORD_WIFI";
+const char* WIFI_SSID = "ICT-LAB-WORKSPACE";
+const char* WIFI_PASSWORD = "ICTLAB2024";
 
-const char* MQTT_HOST = "broker.hivemq.com";
+const char* MQTT_HOST = "192.168.20.84";
 const int MQTT_PORT = 1883;
 
 // Samakan dengan mqtt.topic.data di backend.

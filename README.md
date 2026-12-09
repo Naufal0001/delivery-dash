@@ -17,10 +17,11 @@ RFID reader (ESP32 + RC522) mengirim event ke topic MQTT yang sama dengan teleme
 (`itenas/d11/deliverydash/telemetry`) dalam bentuk payload RFID-only, sehingga tidak
 perlu topic baru. Firmware ada di `firmware/rfid_reader/`.
 
-Selain login RFID, dashboard dan game dapat dihubungkan lewat **kode pairing** sekali pakai:
-user login di web, membuat kode, lalu memasukkan kode itu di Unity. Unity menukarnya menjadi
+Selain login RFID, dashboard dan game dapat dihubungkan lewat **kode pairing** sekali pakai
+atau **tap RFID langsung dari web**: user login di web, membuat kode lalu memasukkan kode itu di
+Unity, **atau** memilih "Tap RFID" lalu menempelkan kartu tanpa mengetik apa pun. Unity menerima
 **token GAME** yang terikat ke satu sesi. Detailnya ada di bagian
-[Menghubungkan Web ke Game](#menghubungkan-web-ke-game-pairing-code).
+[Menghubungkan Web ke Game](#menghubungkan-web-ke-game).
 
 - **Backend**: Java 21, Spring Boot 4, Spring Data JPA, Eclipse Paho MQTT, BCrypt (`spring-security-crypto`), dan token HMAC-SHA256 stateless.
 - **Frontend**: React 19, TypeScript, Vite.
@@ -81,6 +82,9 @@ Test berjalan memakai H2 in-memory sehingga tidak memerlukan server MySQL yang m
 | `GAME_PAIRING_TTL_SECONDS` | `120` | Masa berlaku kode pairing web → game |
 | `GAME_PAIRING_MAX_ATTEMPTS` | `5` | Batas percobaan kode salah per IP per menit |
 | `GAME_PAIRING_CODE_LENGTH` | `6` | Panjang kode pairing |
+| `GAME_RFID_LISTEN_TTL_SECONDS` | `120` | Masa berlaku listener tap RFID di web |
+| `GAME_RFID_DEVICE_PENDING_TTL_SECONDS` | `60` | Masa berlaku token sementara untuk Unity setelah tap |
+| `GAME_DEVICE_SECRET` | *(kosong)* | Jika diisi, Unity wajib mengirim header `X-Game-Device-Secret` saat polling token |
 | `GAME_TOKEN_TTL_HOURS` | `6` | Masa berlaku token GAME |
 | `MQTT_TOPIC_GAME_EVENT` | `itenas/d11/deliverydash/game` | Topic event start/heartbeat/end dari Unity |
 
@@ -108,12 +112,15 @@ Authorization: Bearer <token>
 - `POST /api/auth/rfid/claim` — Tukar `scanId` menjadi token login user (sekali pakai, `409` jika sudah dipakai/kedaluwarsa).
 - `POST /api/game/auth` — Autentikasi RFID dari Unity, memulai/melanjutkan sesi, dan mengembalikan `gameToken`.
 - `POST /api/game/pair` — Tukar kode pairing (dari web) menjadi `gameToken` + `sessionId` (sekali pakai).
+- `GET /api/game/rfid/device-pending` — Unity polling token hasil tap RFID web (`204` bila belum ada; header `X-Game-Device-Secret` wajib jika dikonfigurasi).
 - `GET /api/mqtt/status` — Status koneksi MQTT dan statistik payload terakhir (termasuk event game terakhir).
 
 ### Token USER (`/api/sessions/**`, `/api/users/**`, `/api/game/pairing`)
 - `POST /api/sessions/start` — Memulai sesi baru atau melanjutkan sesi aktif milik user sendiri (`409 Conflict` jika sepeda dipakai user lain).
 - `POST /api/game/pairing` — Membuat kode pairing game (sekali pakai, TTL pendek) untuk user yang login.
 - `GET /api/game/pairing/{code}` — Status kode: `PENDING`, `CLAIMED` (+ `sessionId`), atau `EXPIRED`.
+- `POST /api/game/rfid/listen` — Membuat listener tap RFID terikat ke akun yang login.
+- `GET /api/game/rfid/listen/{listenId}` — Polling status tap: `PENDING`, `CONNECTED` (+ `sessionId`), `WRONG_CARD`, atau `EXPIRED`.
 - `GET /api/sessions/active` — Cek sesi aktif milik user yang login (rekap live BPM, RPM, dan Weight).
 - `GET /api/sessions/history?limit=50` — Riwayat sesi user yang sudah selesai/ditutup otomatis.
 - `POST /api/sessions/{id}/stop` — Mengakhiri sesi aktif dan menghitung statistik BPM/RPM/Weight + estimasi kalori (Keytel/MET).
@@ -173,7 +180,11 @@ Catatan:
 - Broker HiveMQ publik: gunakan secret dan jangan mengekspos backend ke internet.
 - Firmware lengkap + wiring ada di [`firmware/README.md`](firmware/README.md).
 
-## Menghubungkan Web ke Game (Pairing Code)
+## Menghubungkan Web ke Game
+
+Ada dua cara: **kode pairing** (Unity mengetik kode) atau **tap RFID dari web** (tanpa mengetik).
+
+### Opsi A: Kode Pairing
 
 Alur:
 
@@ -214,8 +225,49 @@ Catatan integrasi Unity:
   kode **tidak** dikonsumsi sehingga masih bisa dicoba lagi selama belum kedaluwarsa.
 - `POST /api/game/auth` (RFID) tetap tersedia dan sekarang juga mengembalikan `gameToken`.
 
+### Opsi B: Tap RFID dari Web
+
+Kartu yang di-tap **harus milik akun yang sedang login di web**. Unity tidak perlu UI input kode;
+cukup polling token sementara.
+
+Alur:
+
+1. User login di web dashboard (token USER), lalu di kartu **Hubungkan ke Game** pilih tab **Tap RFID**.
+2. Web memanggil `POST /api/game/rfid/listen` → menerima `listenId` acak (berlaku 120 detik).
+3. Web polling `GET /api/game/rfid/listen/{listenId}`:
+   - `PENDING` — belum ada kartu.
+   - `WRONG_CARD` — kartu tidak terdaftar / bukan milik akun ini (listener tetap aktif, tap lagi).
+   - `CONNECTED` — kartu cocok; backend memulai/melanjutkan sesi dan menyiapkan token sementara.
+   - `EXPIRED` — waktu habis.
+4. Unity polling `GET /api/game/rfid/device-pending` (setiap 1–2 detik):
+   - `204 No Content` — belum ada token, lanjut menunggu.
+   - `200` — `PairResponse` (`gameToken` + `sessionId` + profil). **Sekali ambil**; polling berikutnya `204`.
+5. Unity memakai `Authorization: Bearer <gameToken>` untuk `.../end` dan `.../chart`.
+
+Catatan:
+- Scan RFID dikonsumsi sekali (`RfidScanService.claim`), jadi tidak bisa dipakai dua kali oleh login web dan game.
+- Jika `GAME_DEVICE_SECRET` diisi, Unity **wajib** mengirim header `X-Game-Device-Secret` saat polling `device-pending`.
+- Token sementara hanya berlaku `GAME_RFID_DEVICE_PENDING_TTL_SECONDS` (default 60 detik). Jika Unity terlambat
+  mengambilnya, user tinggal tap ulang.
+- `409 Conflict` saat tap berarti sepeda sedang dipakai user lain; kartu sudah dikonsumsi, tap ulang setelah sesi itu selesai.
+- `POST /api/game/auth` (RFID langsung dari Unity) tetap tersedia untuk kompatibilitas.
+
+Contoh polling Unity:
+
+```csharp
+// Panggil berkala selama layar "Menunggu tap RFID".
+var req = UnityWebRequest.Get(baseUrl + "/api/game/rfid/device-pending");
+req.SetRequestHeader("X-Game-Device-Secret", deviceSecret);
+yield return req.SendWebRequest();
+if (req.responseCode == 200) {
+    var pair = JsonUtility.FromJson<PairResponse>(req.downloadHandler.text);
+    // simpan pair.gameToken di memory
+}
+```
+
 ## Catatan Penting
 - **Endpoint `/api/game/session/**` dilindungi token GAME.** Endpoint `/api/game/auth` (RFID) dan
-  `/api/game/pair` tetap publik; `/api/game/pairing/**` khusus token USER.
+  `/api/game/pair` tetap publik; `/api/game/pairing/**` dan `/api/game/rfid/listen/**` khusus token USER;
+  `/api/game/rfid/device-pending` publik dengan proteksi `X-Game-Device-Secret` (jika diisi).
 - **Migrasi password otomatis**: Password lama yang masih tersimpan sebagai plain-text di database tetap dapat dipakai untuk login satu kali, lalu otomatis di-upgrade ke hash BCrypt.
 - **Foto profil**: Disimpan lokal di browser (`localStorage`), sedangkan data profil utama dan riwayat sesi tersimpan penuh di database server.

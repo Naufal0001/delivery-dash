@@ -37,7 +37,8 @@ public class WebConfig implements WebMvcConfigurer {
         // /api/auth, /api/game/auth & /api/game/pair (Unity) & /api/mqtt tetap terbuka.
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/api/sessions/**", "/api/users/**", "/api/admin/**", "/api/iot/**",
-                        "/api/game/pairing", "/api/game/pairing/**");
+                        "/api/game/pairing", "/api/game/pairing/**",
+                        "/api/game/rfid/listen", "/api/game/rfid/listen/**");
 
         // Endpoint sesi game wajib token GAME (hasil pairing / RFID Unity).
         registry.addInterceptor(gameAuthInterceptor)

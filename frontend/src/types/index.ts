@@ -68,6 +68,21 @@ export type PairingStatus = {
   expiresAt: string
 }
 
+/** Listener tap RFID untuk menghubungkan web ke game. */
+export type GameRfidListen = {
+  listenId: string
+  expiresAt: string
+  ttlSeconds: number
+}
+
+/** Status listener tap RFID saat web melakukan polling. */
+export type GameRfidStatus = {
+  status: 'PENDING' | 'CONNECTED' | 'WRONG_CARD' | 'EXPIRED'
+  sessionId: number | null
+  message: string | null
+  expiresAt: string
+}
+
 /** Scan RFID terbaru untuk admin (dengan UID lengkap). */
 export type RfidScanWithUid = RfidScan & {
   rfidUid: string

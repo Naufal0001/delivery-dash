@@ -64,6 +64,11 @@ public class RfidScanService {
         return scanId;
     }
 
+    /** ID scan terakhir yang pernah direkam (0 jika belum ada). Dipakai sebagai baseline listener game. */
+    public synchronized long currentScanId() {
+        return lastScan == null ? 0 : lastScan.scanId();
+    }
+
     /** Scan terbaru yang masih bisa dipakai login (belum di-claim dan belum kedaluwarsa). */
     public synchronized Optional<Scan> latestForLogin(long afterScanId) {
         if (lastScan == null || lastScan.scanId() <= afterScanId || lastScan.claimed()) {
