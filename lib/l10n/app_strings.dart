@@ -1,0 +1,64 @@
+import 'package:flutter/widgets.dart';
+import 'package:delivery_dash/theme/app_settings.dart';
+
+/// Lightweight bilingual helper (Indonesian / English) for DeliveryDash.
+class AppStrings {
+  const AppStrings._(this.isEn);
+
+  final bool isEn;
+
+  static AppStrings of(BuildContext context) {
+    final controller = AppSettingsScope.maybeOf(context);
+    return AppStrings._(controller?.isEnglish ?? false);
+  }
+
+  String tr(String id, String en) => isEn ? en : id;
+
+  // Navigation
+  String get navHome => tr('Home', 'Home');
+  String get navActivity => tr('Aktivitas', 'Activity');
+  String get navSensors => tr('Sensor', 'Sensors');
+  String get navCalculator => tr('Kalkulator', 'Calculator');
+  String get navProfile => tr('Profil', 'Profile');
+
+  // App bar & status
+  String get appSubtitle =>
+      tr('Monitor aktivitas bersepeda', 'Bicycle activity monitor');
+  String get preview => tr('Pratinjau', 'Preview');
+  String get connected => tr('Terhubung', 'Connected');
+  String get toggleLanguageTooltip =>
+      tr('Ganti bahasa (ID/EN)', 'Switch language (ID/EN)');
+  String get toggleThemeTooltip =>
+      tr('Ganti tema (Terang/Gelap)', 'Switch theme (Light/Dark)');
+
+  // Dashboard
+  String get dashboardTitle => 'Dashboard';
+  String get dashboardSubtitle => tr(
+    'Aktivitas bersepeda Anda dalam satu tempat.',
+    'Your cycling activity, all in one place.',
+  );
+  String get activityStats => tr('Statistik Aktivitas', 'Activity Statistics');
+  String get weight => tr('Berat', 'Weight');
+  String get speed => tr('Kecepatan', 'Speed');
+  String get heartRate => tr('Detak Jantung', 'Heart Rate');
+  String get calories => tr('Kalori', 'Calories');
+  String get heartRateChartTitle =>
+      tr('Grafik Detak Jantung', 'Heart Rate Chart');
+  String get caloriesChartTitle =>
+      tr('Grafik Kalori Terbakar', 'Calories Burned Chart');
+  String get workoutSession => tr('Sesi Workout', 'Workout Session');
+  String get workoutSubtitle => tr(
+    'Mulai sesi untuk memantau aktivitas secara langsung.',
+    'Start a session to monitor your activity live.',
+  );
+  String get sessionActive => tr('SESI AKTIF', 'SESSION ACTIVE');
+  String get readyToRide => tr('SIAP BERSEPEDA', 'READY TO RIDE');
+  String get startWorkout => tr('Mulai workout', 'Start workout');
+  String get endSession => tr('Akhiri sesi', 'End session');
+  String get processing => tr('Memproses...', 'Processing...');
+  String get recentActivity => tr('Aktivitas Terbaru', 'Recent Activity');
+  String get noActivityYet => tr(
+    'Belum ada aktivitas yang ditampilkan.',
+    'No recent activity to display yet.',
+  );
+}

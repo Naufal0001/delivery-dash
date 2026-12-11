@@ -88,6 +88,7 @@ class _ControlPageState extends State<ControlPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     final body = PageBody(
       children: [
         Row(
@@ -104,12 +105,15 @@ class _ControlPageState extends State<ControlPage> {
                 tooltip: 'Muat ulang status',
                 onPressed: _loading ? null : _loadStatus,
                 icon: _loading
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: olive),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: palette.accent,
+                        ),
                       )
-                    : const Icon(Icons.refresh, color: olive),
+                    : Icon(Icons.refresh, color: palette.accent),
               ),
           ],
         ),

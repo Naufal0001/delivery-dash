@@ -122,6 +122,8 @@ class _ControlRoomPageState extends State<ControlRoomPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -154,29 +156,29 @@ class _ControlRoomPageState extends State<ControlRoomPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Connection status',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 7),
                 StatusLine(
                   label: 'MQTT broker',
                   value: _state.mqttConnected ? 'Terhubung' : 'Belum terhubung',
-                  color: _state.mqttConnected ? olive : amber,
+                  color: _state.mqttConnected ? palette.accent : amber,
                 ),
                 StatusLine(
                   label: 'IoT device',
                   value: _state.deviceConnected ? 'Terhubung' : 'Belum terhubung',
-                  color: _state.deviceConnected ? olive : amber,
+                  color: _state.deviceConnected ? palette.accent : amber,
                 ),
                 StatusLine(
                   label: 'Telemetry stream',
                   value: _state.deviceConnected ? 'Aktif' : 'Menunggu data',
-                  color: _state.deviceConnected ? olive : muted,
+                  color: _state.deviceConnected ? palette.accent : palette.muted,
                 ),
               ],
             ),
@@ -185,49 +187,52 @@ class _ControlRoomPageState extends State<ControlRoomPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Perangkat & Aktuator',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  activeThumbColor: olive,
+                  activeThumbColor: palette.accent,
                   title: Text(
                     'Buzzer ${_state.buzzerOn ? 'ON' : 'OFF'}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: ink,
+                      color: palette.ink,
                     ),
                   ),
                   subtitle: const Text('Manual warning control'),
                   value: _state.buzzerOn,
                   onChanged: _updateBuzzer,
                 ),
-                const Divider(height: 1, color: line),
+                Divider(height: 1, color: palette.line),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  activeThumbColor: olive,
-                  title: const Text(
+                  activeThumbColor: palette.accent,
+                  title: Text(
                     'Automatic safety rules',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: ink),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: palette.ink,
+                    ),
                   ),
                   subtitle: const Text('Aktifkan aturan keselamatan otomatis'),
                   value: _state.automationEnabled,
                   onChanged: _updateAutomation,
                 ),
-                const Divider(height: 1, color: line),
+                Divider(height: 1, color: palette.line),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  activeThumbColor: olive,
+                  activeThumbColor: palette.accent,
                   title: Text(
                     'Status LED ${_state.ledOn ? 'ON' : 'OFF'}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: ink,
+                      color: palette.ink,
                     ),
                   ),
                   subtitle: const Text('Indikator visual pada perangkat sepeda'),
@@ -241,19 +246,19 @@ class _ControlRoomPageState extends State<ControlRoomPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Log Perintah',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   _lastCommandLog ??
                       'Belum ada perintah yang dikirim ke broker MQTT.',
-                  style: const TextStyle(color: muted, fontSize: 12),
+                  style: TextStyle(color: palette.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 12),
                 PrimaryButton(

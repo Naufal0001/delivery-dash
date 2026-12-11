@@ -7,11 +7,12 @@ import 'package:delivery_dash/widgets/common_widgets.dart';
 Future<void> showServerConfigSheet(BuildContext context) async {
   final currentUrl = await AuthService.getEffectiveBaseUrl();
   if (!context.mounted) return;
+  final palette = AppPalette.of(context);
 
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: palette.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -78,6 +79,8 @@ class _ServerConfigSheetState extends State<_ServerConfigSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -90,18 +93,18 @@ class _ServerConfigSheetState extends State<_ServerConfigSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Kicker('BACKEND CONNECTION'),
-          const Text(
+          Text(
             'Pengaturan URL Server API',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: ink,
+              color: palette.ink,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Gunakan http://10.0.2.2:8080/api untuk Android Emulator, http://localhost:8080/api untuk Desktop/Web, atau IP LAN komputer server untuk perangkat fisik.',
-            style: TextStyle(fontSize: 12, color: muted, height: 1.4),
+            style: TextStyle(fontSize: 12, color: palette.muted, height: 1.4),
           ),
           const SizedBox(height: 14),
           const FieldLabel('Base URL API'),
@@ -117,7 +120,7 @@ class _ServerConfigSheetState extends State<_ServerConfigSheet> {
             StatusLine(
               label: 'Status Server',
               value: _reachable! ? 'Terhubung' : 'Tidak dapat dijangkau',
-              color: _reachable! ? olive : softRed,
+              color: _reachable! ? palette.accent : palette.danger,
             ),
           ],
           const SizedBox(height: 14),
@@ -130,7 +133,7 @@ class _ServerConfigSheetState extends State<_ServerConfigSheet> {
             width: double.infinity,
             child: TextButton(
               onPressed: _testing ? null : _resetDefault,
-              style: TextButton.styleFrom(foregroundColor: muted),
+              style: TextButton.styleFrom(foregroundColor: palette.muted),
               child: const Text('Reset ke URL Default'),
             ),
           ),

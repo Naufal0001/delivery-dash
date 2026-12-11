@@ -98,6 +98,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -126,12 +128,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             )
           else if (_error != null)
             InfoBanner(text: _error!),
-          const Text(
+          Text(
             'Overview Pengguna & Sesi',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: ink,
+              color: palette.ink,
             ),
           ),
           GridView.count(
@@ -173,18 +175,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Registrasi Kartu RFID',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Daftarkan UID kartu RFID baru untuk autentikasi pengendara.',
-                  style: TextStyle(fontSize: 12, color: muted),
+                  style: TextStyle(fontSize: 12, color: palette.muted),
                 ),
                 const SizedBox(height: 12),
                 const FieldLabel('UID Kartu RFID'),
@@ -204,12 +206,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Manajemen Pengguna & Sesi',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -217,18 +219,21 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   _overview.activeSessions > 0
                       ? 'Terdapat ${_overview.activeSessions} sesi aktif.'
                       : 'Belum ada pengguna atau sesi aktif dari server.',
-                  style: const TextStyle(color: muted, fontSize: 12),
+                  style: TextStyle(color: palette.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: _endAllSessions,
-                    icon: const Icon(Icons.stop_circle_outlined, color: softRed),
+                    icon: Icon(
+                      Icons.stop_circle_outlined,
+                      color: palette.danger,
+                    ),
                     label: const Text('Akhiri Semua Sesi Aktif'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: softRed,
-                      side: const BorderSide(color: line),
+                      foregroundColor: palette.danger,
+                      side: BorderSide(color: palette.line),
                       padding: const EdgeInsets.all(14),
                     ),
                   ),
@@ -240,19 +245,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'System Logs',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 6),
                 if (_overview.recentLogs.isEmpty)
-                  const Text(
+                  Text(
                     'Belum ada log sistem yang tercatat.',
-                    style: TextStyle(color: muted, fontSize: 12),
+                    style: TextStyle(color: palette.muted, fontSize: 12),
                   )
                 else
                   ..._overview.recentLogs.map(
@@ -260,7 +265,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Text(
                         log,
-                        style: const TextStyle(color: ink, fontSize: 12),
+                        style: TextStyle(color: palette.ink, fontSize: 12),
                       ),
                     ),
                   ),

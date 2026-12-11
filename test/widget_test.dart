@@ -25,7 +25,7 @@ void main() {
     expect(find.text('Bicycle activity monitor'), findsOneWidget);
   });
 
-  testWidgets('Navigasi tab utama dan halaman sekunder berfungsi', (
+  testWidgets('Revisi Home, Bahasa, Tema, Kalkulator, Sensor Tabs, dan Tombol Sesi', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const DeliveryDashApp());
@@ -36,21 +36,84 @@ void main() {
     await tester.tap(previewButton);
     await tester.pumpAndSettle();
 
+    // 1. Grafik heart rate & calorie burned di halaman home
     expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Grafik Detak Jantung'), findsOneWidget);
+    expect(find.text('Grafik Kalori Terbakar'), findsOneWidget);
 
-    await tester.tap(find.text('Activity'));
+    // 5. Tombol sesi bisa diklik ulang setelah sesi berakhir
+    final workoutBtn = find.byKey(const Key('workout_session_button'));
+    await tester.scrollUntilVisible(
+      workoutBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Mulai workout'), findsOneWidget);
+    await tester.tap(workoutBtn);
+    await tester.pump();
+    expect(find.text('Akhiri sesi'), findsOneWidget);
+
+    await tester.tap(workoutBtn);
+    await tester.pump();
+    expect(find.text('Mulai workout'), findsOneWidget);
+
+    // Klik lagi setelah sesi berakhir
+    await tester.tap(workoutBtn);
+    await tester.pump();
+    expect(find.text('Akhiri sesi'), findsOneWidget);
+    await tester.tap(workoutBtn);
+    await tester.pump();
+
+    // 2. Toggle bahasa (ID -> EN) & tema (Light -> Dark) di kanan atas
+    expect(find.text('ID'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('language_toggle_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('EN'), findsOneWidget);
+    expect(find.text('Heart Rate Chart'), findsOneWidget);
+    expect(find.text('Calories Burned Chart'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('theme_toggle_button')));
+    await tester.pumpAndSettle();
+    final scaffoldCtx = tester.element(find.text('Dashboard'));
+    expect(Theme.of(scaffoldCtx).brightness, Brightness.dark);
+
+    // Kembalikan ke ID untuk cek navigasi tab selanjutnya
+    await tester.tap(find.byKey(const Key('language_toggle_button')));
+    await tester.pumpAndSettle();
+
+    // 3. Panel "Control" diganti menjadi "Kalkulator"
+    expect(find.text('Control'), findsNothing);
+    expect(find.text('Kalkulator'), findsOneWidget);
+
+    await tester.tap(find.text('Aktivitas'));
     await tester.pumpAndSettle();
     expect(find.text('Activity History'), findsOneWidget);
 
-    await tester.tap(find.text('Sensors'));
+    // 4. Tab Sensor memiliki tab terpisah untuk tiap sensor
+    await tester.tap(find.text('Sensor'));
     await tester.pumpAndSettle();
     expect(find.text('Sensor Monitor'), findsOneWidget);
+    expect(find.text('Heart Rate'), findsOneWidget);
+    expect(find.text('Cadence'), findsOneWidget);
+    expect(find.text('Speed'), findsOneWidget);
+    expect(find.text('Weight'), findsOneWidget);
+    expect(find.text('MQTT'), findsOneWidget);
 
-    await tester.tap(find.text('Control'));
+    await tester.tap(find.text('Cadence'));
     await tester.pumpAndSettle();
-    expect(find.text('Device Control'), findsOneWidget);
+    expect(find.text('Sensor Cadence'), findsOneWidget);
 
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.text('MQTT'));
+    await tester.pumpAndSettle();
+    expect(find.text('Status Koneksi IoT'), findsOneWidget);
+
+    // Tab utama Kalkulator
+    await tester.tap(find.text('Kalkulator'));
+    await tester.pumpAndSettle();
+    expect(find.text('Estimasi Kalori Terbakar'), findsOneWidget);
+
+    // Tab Profil dan halaman sekunder
+    await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('My Profile'), findsOneWidget);
 
@@ -68,8 +131,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await openAndVerify('Calorie Calculator', 'Estimasi Kalori Terbakar');
-    await openAndVerify('Device Control', 'Controlling Buzzer');
     await openAndVerify('IoT Control Room', 'Perangkat & Aktuator');
     await openAndVerify('Reports', 'Filter Periode Laporan');
     await openAndVerify('Admin Dashboard', 'Registrasi Kartu RFID');

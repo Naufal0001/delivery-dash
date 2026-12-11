@@ -3,21 +3,45 @@ import 'package:delivery_dash/app_shell.dart';
 import 'package:delivery_dash/models/auth_user.dart';
 import 'package:delivery_dash/pages/auth_page.dart';
 import 'package:delivery_dash/services/auth_service.dart';
+import 'package:delivery_dash/theme/app_settings.dart';
 import 'package:delivery_dash/theme/app_theme.dart';
 
 void main() => runApp(const DeliveryDashApp());
 
 /// Root DeliveryDash Flutter application.
-class DeliveryDashApp extends StatelessWidget {
+class DeliveryDashApp extends StatefulWidget {
   const DeliveryDashApp({super.key});
 
   @override
+  State<DeliveryDashApp> createState() => _DeliveryDashAppState();
+}
+
+class _DeliveryDashAppState extends State<DeliveryDashApp> {
+  final AppSettingsController _settings = AppSettingsController();
+
+  @override
+  void dispose() {
+    _settings.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'DeliveryDash',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
-      home: const _AuthGate(),
+    return AppSettingsScope(
+      controller: _settings,
+      child: ListenableBuilder(
+        listenable: _settings,
+        builder: (context, _) {
+          return MaterialApp(
+            title: 'DeliveryDash',
+            debugShowCheckedModeBanner: false,
+            theme: buildAppTheme(),
+            darkTheme: buildDarkAppTheme(),
+            themeMode: _settings.themeMode,
+            home: const _AuthGate(),
+          );
+        },
+      ),
     );
   }
 }

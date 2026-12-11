@@ -21,6 +21,8 @@ class PlaceholderPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -38,10 +40,10 @@ class PlaceholderPage extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -51,16 +53,16 @@ class PlaceholderPage extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.check_circle_outline,
                           size: 18,
-                          color: olive,
+                          color: palette.accent,
                         ),
                         const SizedBox(width: 9),
                         Expanded(
                           child: Text(
                             item,
-                            style: const TextStyle(color: ink, fontSize: 13),
+                            style: TextStyle(color: palette.ink, fontSize: 13),
                           ),
                         ),
                       ],

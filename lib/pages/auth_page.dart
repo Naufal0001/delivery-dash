@@ -97,7 +97,8 @@ class _AuthPageState extends State<AuthPage> {
     } catch (_) {
       if (!mounted) return;
       setState(
-        () => _errorMessage = 'Terjadi kesalahan tak terduga saat menghubungi server.',
+        () => _errorMessage =
+            'Terjadi kesalahan tak terduga saat menghubungi server.',
       );
     } finally {
       if (mounted) {
@@ -114,6 +115,8 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -146,23 +149,23 @@ class _AuthPageState extends State<AuthPage> {
                         onPressed: _isLoading
                             ? null
                             : () => showServerConfigSheet(context),
-                        icon: const Icon(Icons.dns_outlined, color: olive),
+                        icon: Icon(Icons.dns_outlined, color: palette.accent),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'DeliveryDash',
                     style: TextStyle(
                       fontSize: 30,
                       fontWeight: FontWeight.w900,
-                      color: ink,
+                      color: palette.ink,
                     ),
                   ),
                   const SizedBox(height: 3),
-                  const Text(
+                  Text(
                     'Bicycle activity monitor',
-                    style: TextStyle(color: muted),
+                    style: TextStyle(color: palette.muted),
                   ),
                   const SizedBox(height: 30),
                   Panel(
@@ -174,10 +177,10 @@ class _AuthPageState extends State<AuthPage> {
                           _isRegister
                               ? 'Register for DeliveryDash'
                               : 'Log in to DeliveryDash',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
-                            color: ink,
+                            color: palette.ink,
                           ),
                         ),
                         const SizedBox(height: 5),
@@ -185,7 +188,7 @@ class _AuthPageState extends State<AuthPage> {
                           _isRegister
                               ? 'Buat akun baru untuk memantau aktivitas bersepeda.'
                               : 'Masuk menggunakan akun User atau Admin Anda.',
-                          style: const TextStyle(color: muted, height: 1.4),
+                          style: TextStyle(color: palette.muted, height: 1.4),
                         ),
                         const SizedBox(height: 18),
                         if (!_isRegister) ...[
@@ -319,8 +322,8 @@ class _AuthPageState extends State<AuthPage> {
                           child: OutlinedButton(
                             onPressed: _isLoading ? null : _enterPreview,
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: olive,
-                              side: const BorderSide(color: line),
+                              foregroundColor: palette.accent,
+                              side: BorderSide(color: palette.line),
                               padding: const EdgeInsets.symmetric(vertical: 13),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -345,7 +348,7 @@ class _AuthPageState extends State<AuthPage> {
                                     }),
                             style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
-                              foregroundColor: olive,
+                              foregroundColor: palette.accent,
                             ),
                             child: Text(
                               _isRegister
@@ -362,10 +365,10 @@ class _AuthPageState extends State<AuthPage> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const Center(
+                  Center(
                     child: Text(
                       'Ride. Deliver. Progress.',
-                      style: TextStyle(color: muted, fontSize: 12),
+                      style: TextStyle(color: palette.muted, fontSize: 12),
                     ),
                   ),
                 ],

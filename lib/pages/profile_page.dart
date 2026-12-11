@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:delivery_dash/l10n/app_strings.dart';
 import 'package:delivery_dash/models/auth_user.dart';
 import 'package:delivery_dash/pages/admin_dashboard_page.dart';
 import 'package:delivery_dash/pages/calorie_calculator_page.dart';
-import 'package:delivery_dash/pages/control_page.dart';
 import 'package:delivery_dash/pages/control_room_page.dart';
 import 'package:delivery_dash/pages/placeholder_page.dart';
 import 'package:delivery_dash/pages/report_page.dart';
@@ -27,15 +27,20 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final s = AppStrings.of(context);
     final roleLabel = user.isPreview
-        ? 'Mode Pratinjau (Offline)'
+        ? s.tr('Mode Pratinjau (Offline)', 'Preview Mode (Offline)')
         : (user.role.isEmpty ? 'User account' : user.role.toUpperCase());
 
     return PageBody(
       children: [
-        const PageHeading(
-          title: 'My Profile',
-          subtitle: 'Kelola informasi akun Anda.',
+        PageHeading(
+          title: s.tr('My Profile', 'My Profile'),
+          subtitle: s.tr(
+            'Kelola informasi akun Anda.',
+            'Manage your account details.',
+          ),
         ),
         Panel(
           child: Column(
@@ -48,19 +53,22 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 user.displayName,
-                style: const TextStyle(fontWeight: FontWeight.w800, color: ink),
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: palette.ink,
+                ),
               ),
               if (user.name.isNotEmpty && user.email.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(
                   user.email,
-                  style: const TextStyle(fontSize: 12, color: muted),
+                  style: TextStyle(fontSize: 12, color: palette.muted),
                 ),
               ],
               const SizedBox(height: 2),
               Text(
                 roleLabel,
-                style: const TextStyle(fontSize: 12, color: muted),
+                style: TextStyle(fontSize: 12, color: palette.muted),
               ),
             ],
           ),
@@ -69,12 +77,12 @@ class ProfilePage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Menu DeliveryDash',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: ink,
+                  color: palette.ink,
                 ),
               ),
               MenuRow(
@@ -85,16 +93,7 @@ class ProfilePage extends StatelessWidget {
                   CalorieCalculatorPage(initialWeightKg: user.weightKg),
                 ),
               ),
-              const Divider(height: 1, color: line),
-              MenuRow(
-                icon: Icons.tune,
-                title: 'Device Control',
-                onTap: () => _pushPage(
-                  context,
-                  ControlPage(showAppBar: true, isPreview: user.isPreview),
-                ),
-              ),
-              const Divider(height: 1, color: line),
+              Divider(height: 1, color: palette.line),
               MenuRow(
                 icon: Icons.settings_remote_outlined,
                 title: 'IoT Control Room',
@@ -103,7 +102,7 @@ class ProfilePage extends StatelessWidget {
                   ControlRoomPage(isPreview: user.isPreview),
                 ),
               ),
-              const Divider(height: 1, color: line),
+              Divider(height: 1, color: palette.line),
               MenuRow(
                 icon: Icons.assessment_outlined,
                 title: 'Reports',
@@ -112,7 +111,7 @@ class ProfilePage extends StatelessWidget {
                   ReportPage(isPreview: user.isPreview),
                 ),
               ),
-              const Divider(height: 1, color: line),
+              Divider(height: 1, color: palette.line),
               MenuRow(
                 icon: Icons.admin_panel_settings_outlined,
                 title: 'Admin Dashboard',
@@ -121,25 +120,28 @@ class ProfilePage extends StatelessWidget {
                   AdminDashboardPage(isPreview: user.isPreview),
                 ),
               ),
-              const Divider(height: 1, color: line),
+              Divider(height: 1, color: palette.line),
               MenuRow(
                 icon: Icons.dns_outlined,
-                title: 'Pengaturan Server API',
+                title: s.tr('Pengaturan Server API', 'API Server Settings'),
                 onTap: () => showServerConfigSheet(context),
               ),
-              const Divider(height: 1, color: line),
+              Divider(height: 1, color: palette.line),
               MenuRow(
                 icon: Icons.settings_outlined,
-                title: 'Pengaturan akun',
+                title: s.tr('Pengaturan akun', 'Account settings'),
                 onTap: () => _pushPage(
                   context,
-                  const PlaceholderPage(
-                    title: 'Pengaturan akun',
-                    subtitle: 'Pengaturan akun DeliveryDash.',
+                  PlaceholderPage(
+                    title: s.tr('Pengaturan akun', 'Account settings'),
+                    subtitle: s.tr(
+                      'Pengaturan akun DeliveryDash.',
+                      'DeliveryDash account settings.',
+                    ),
                     details: [
-                      'Informasi profil',
-                      'Ubah password',
-                      'Preferensi akun',
+                      s.tr('Informasi profil', 'Profile information'),
+                      s.tr('Ubah password', 'Change password'),
+                      s.tr('Preferensi akun', 'Account preferences'),
                     ],
                   ),
                 ),
@@ -152,10 +154,10 @@ class ProfilePage extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: onLogout,
             icon: const Icon(Icons.logout),
-            label: const Text('Keluar'),
+            label: Text(s.tr('Keluar', 'Log out')),
             style: OutlinedButton.styleFrom(
-              foregroundColor: olive,
-              side: const BorderSide(color: line),
+              foregroundColor: palette.accent,
+              side: BorderSide(color: palette.line),
               padding: const EdgeInsets.all(14),
             ),
           ),

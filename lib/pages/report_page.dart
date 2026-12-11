@@ -71,6 +71,8 @@ class _ReportPageState extends State<ReportPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -103,12 +105,12 @@ class _ReportPageState extends State<ReportPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Filter Periode Laporan',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -129,12 +131,12 @@ class _ReportPageState extends State<ReportPage> {
               ],
             ),
           ),
-          const Text(
+          Text(
             'Rata-rata Harian Sensor',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: ink,
+              color: palette.ink,
             ),
           ),
           GridView.count(
@@ -150,7 +152,7 @@ class _ReportPageState extends State<ReportPage> {
                 value: _fmt(_summary.avgHeartRate),
                 unit: 'BPM',
                 icon: Icons.favorite_outline,
-                iconColor: softRed,
+                iconColor: palette.danger,
               ),
               MetricCard(
                 title: 'Avg Speed',
@@ -177,19 +179,19 @@ class _ReportPageState extends State<ReportPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Proporsi Data Live dan Import',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 8),
                 StatusLine(
                   label: 'Data Live MQTT',
                   value: '${_summary.livePercentage.round()}%',
-                  color: olive,
+                  color: palette.accent,
                 ),
                 StatusLine(
                   label: 'Data Import CSV/JSON',
@@ -203,19 +205,19 @@ class _ReportPageState extends State<ReportPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Ringkasan Proses Import',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: ink,
+                    color: palette.ink,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   _summary.importSummaryText ??
                       'Belum ada riwayat proses import data.',
-                  style: const TextStyle(color: muted, fontSize: 12),
+                  style: TextStyle(color: palette.muted, fontSize: 12),
                 ),
               ],
             ),
