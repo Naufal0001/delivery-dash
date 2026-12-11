@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLanguage } from '../i18n/LanguageContext'
+import { translateCoverageNotice, translateScopeLabel, useLanguage } from '../i18n/LanguageContext'
 import { Icon } from '../components/Icon'
 import { PeriodFilterBar } from '../components/PeriodFilterBar'
 import { StatCard } from '../components/StatCard'
@@ -125,7 +125,7 @@ export function ReportPage({ role }: { role: UserRole }) {
       <div className="print-only-header">
         <h1>{t('Laporan Data Sensor IoT — DeliveryDash', 'IoT Sensor Data Report — DeliveryDash')}</h1>
         <p>
-          {t('Cakupan', 'Scope')}: {report?.scopeLabel ?? '-'} • {t('Periode', 'Period')}: {days}{' '}
+          {t('Cakupan', 'Scope')}: {translateScopeLabel(report?.scopeLabel, lang)} • {t('Periode', 'Period')}: {days}{' '}
           {t('Hari', 'Days')} • {t('Sumber', 'Source')}: {source} • {t('Dicetak', 'Printed')}:{' '}
           {formatSessionDate(report?.generatedAt)}
         </p>
@@ -145,7 +145,7 @@ export function ReportPage({ role }: { role: UserRole }) {
               </h2>
             </div>
           </div>
-          <span className="subtle-chip">{report?.scopeLabel ?? '-'}</span>
+          <span className="subtle-chip">{translateScopeLabel(report?.scopeLabel, lang)}</span>
         </div>
 
         <div className="report-filter-stack">
@@ -248,7 +248,7 @@ export function ReportPage({ role }: { role: UserRole }) {
         {report?.coverage.notice && (
           <div className="coverage-banner" role="status">
             <Icon name="alert" size={18} />
-            <span>{report.coverage.notice}</span>
+            <span>{translateCoverageNotice(report.coverage.notice, lang)}</span>
           </div>
         )}
       </section>
@@ -312,7 +312,13 @@ export function ReportPage({ role }: { role: UserRole }) {
             detail={`Min ${formatNumber(item.stats.min)} • ${t('Maks', 'Max')} ${formatNumber(item.stats.max)} • ${item.stats.count} ${t('data', 'records')}`}
             icon={item.sensorType === 'bpm' ? 'heart' : item.sensorType === 'rpm' ? 'activity' : 'weight'}
             key={item.sensorType}
-            label={`${t('Rata-rata', 'Average')} ${item.label.split(' ')[0]}`}
+            label={
+              item.sensorType === 'bpm'
+                ? t('Rata-rata Detak', 'Average Heart Rate')
+                : item.sensorType === 'rpm'
+                  ? t('Rata-rata Kecepatan', 'Average Cadence')
+                  : t('Rata-rata Berat', 'Average Weight')
+            }
             unit={item.unit}
             value={item.stats.average !== null ? formatNumber(item.stats.average) : '--'}
           />

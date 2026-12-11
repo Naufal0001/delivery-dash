@@ -15,6 +15,17 @@ export function fetchAdminUsersApi(): Promise<ServerProfile[]> {
   return apiFetch<ServerProfile[]>('/admin/users')
 }
 
+export function createAdminUserApi(payload: {
+  name: string
+  email: string
+  password: string
+}): Promise<ServerProfile> {
+  return apiFetch<ServerProfile>('/admin/users', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function setUserActiveApi(userId: number, isActive: boolean): Promise<ServerProfile> {
   return apiFetch<ServerProfile>(`/admin/users/${userId}/active`, {
     method: 'PUT',

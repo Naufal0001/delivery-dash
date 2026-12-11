@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLanguage, type Language } from "../i18n/LanguageContext";
+import { translateCoverageNotice, useLanguage, type Language } from "../i18n/LanguageContext";
 import { Icon } from "../components/Icon";
 import { PeriodFilterBar } from "../components/PeriodFilterBar";
 import {
@@ -376,7 +376,7 @@ export function SensorMonitorPage({
         {mode === "historic" && detail?.coverage.notice && (
           <div className="coverage-banner" role="status">
             <Icon name="alert" size={18} />
-            <span>{detail.coverage.notice}</span>
+            <span>{translateCoverageNotice(detail.coverage.notice, lang)}</span>
           </div>
         )}
       </section>

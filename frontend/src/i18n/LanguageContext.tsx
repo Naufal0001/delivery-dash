@@ -53,3 +53,40 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 export function useLanguage() {
   return useContext(LanguageContext)
 }
+
+export function translateScopeLabel(label: string | null | undefined, lang: Language): string {
+  if (!label) return '-'
+  if (lang === 'id') return label
+  if (label === 'Semua Pengguna (Sistem)') return 'All Users (System)'
+  if (label.startsWith('Pengguna: ')) return `User: ${label.slice('Pengguna: '.length)}`
+  return label
+}
+
+export function translateCoverageNotice(notice: string | null | undefined, lang: Language): string {
+  if (!notice) return ''
+  if (lang === 'id') return notice
+
+  const noDataMatch = notice.match(/^Belum ada data (.+?) yang tercatat pada periode (\d+) hari terakhir\.$/i)
+  if (noDataMatch) {
+    const rawTarget = noDataMatch[1].toLowerCase()
+    const days = noDataMatch[2]
+    const target =
+      rawTarget.includes('semua sensor')
+        ? 'sensor'
+        : rawTarget.includes('bpm') || rawTarget.includes('detak')
+          ? 'BPM'
+          : rawTarget.includes('rpm') || rawTarget.includes('kayuhan')
+            ? 'RPM'
+            : rawTarget.includes('weight') || rawTarget.includes('berat')
+              ? 'weight'
+              : noDataMatch[1]
+    return `No ${target} data recorded in the last ${days} ${days === '1' ? 'day' : 'days'}.`
+  }
+
+  const partialMatch = notice.match(/^Data di database baru tersedia sejak (.+?)\./i)
+  if (partialMatch) {
+    return `Database data is only available since ${partialMatch[1]}.`
+  }
+
+  return notice
+}

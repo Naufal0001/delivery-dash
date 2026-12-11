@@ -260,7 +260,7 @@ export function ControlPage() {
                 type="button"
               >
                 <Icon name="shield" size={18} />
-                <span>{busyCmd ? "Mengirim…" : "Matikan Buzzer"}</span>
+                <span>{busyCmd ? t("Mengirim…", "Sending…") : t("Matikan Buzzer", "Turn OFF Buzzer")}</span>
               </button>
             </div>
           </div>
@@ -270,15 +270,15 @@ export function ControlPage() {
         <section className="panel">
           <div className="panel__header">
             <div>
-              <p className="section-kicker">Condition-Based Automation</p>
-              <h2>Aturan Otomatisasi Keselamatan</h2>
+              <p className="section-kicker">{t("Otomatisasi Berbasis Kondisi", "Condition-Based Automation")}</p>
+              <h2>{t("Aturan Otomatisasi Keselamatan", "Safety Automation Rules")}</h2>
             </div>
             <span className="subtle-chip">Mode: {automationMode}</span>
           </div>
 
           <div className="control-form">
-            <label>Mode Operasi Sistem</label>
-            <div className="auth-tabs" role="group" aria-label="Mode operasi">
+            <label>{t("Mode Operasi Sistem", "System Operation Mode")}</label>
+            <div className="auth-tabs" role="group" aria-label={t("Mode operasi", "Operation mode")}>
               <button
                 className={
                   automationMode === "AUTO"
@@ -291,7 +291,7 @@ export function ControlPage() {
                 }}
                 type="button"
               >
-                Otomatis
+                {t("Otomatis", "Automatic")}
               </button>
               <button
                 className={
@@ -305,13 +305,13 @@ export function ControlPage() {
                 }}
                 type="button"
               >
-                Manual Saja
+                {t("Manual", "Manual")}
               </button>
             </div>
 
             <div className="control-grid-2">
               <div>
-                <label htmlFor="bpm-threshold">Ambang Batas Aman BPM</label>
+                <label htmlFor="bpm-threshold">{t("Ambang Batas Aman BPM", "Safe BPM Threshold")}</label>
                 <input
                   id="bpm-threshold"
                   max={240}
@@ -327,7 +327,7 @@ export function ControlPage() {
 
               <div>
                 <label htmlFor="weight-limit">
-                  Batas Peringatan Weight (kg)
+                  {t("Batas Peringatan Berat (kg)", "Weight Warning Limit (kg)")}
                 </label>
                 <input
                   id="weight-limit"
@@ -353,7 +353,12 @@ export function ControlPage() {
                 }}
                 type="checkbox"
               />
-              <span>Gunakan Max HR profil rider aktif jika tersedia</span>
+              <span>
+                {t(
+                  "Gunakan Max HR profil rider aktif jika tersedia",
+                  "Use active rider's profile Max HR if available",
+                )}
+              </span>
             </label>
 
             <label className="checkbox-row">
@@ -366,7 +371,10 @@ export function ControlPage() {
                 type="checkbox"
               />
               <span>
-                Matikan buzzer otomatis saat BPM kembali di bawah ambang aman
+                {t(
+                  "Matikan buzzer otomatis saat BPM kembali di bawah ambang aman",
+                  "Automatically turn off buzzer when BPM returns below safe threshold",
+                )}
               </span>
             </label>
 
@@ -378,7 +386,9 @@ export function ControlPage() {
             >
               <Icon name="sliders" size={18} />
               <span>
-                {savingRule ? "Menyimpan…" : "Simpan Aturan Otomatisasi"}
+                {savingRule
+                  ? t("Menyimpan…", "Saving…")
+                  : t("Simpan Aturan Otomatisasi", "Save Automation Rules")}
               </span>
             </button>
           </div>
@@ -389,11 +399,11 @@ export function ControlPage() {
       <section className="panel">
         <div className="panel__header">
           <div>
-            <p className="section-kicker">Audit Trail Aktuator</p>
-            <h2>Riwayat Eksekusi Perintah Controlling</h2>
+            <p className="section-kicker">{t("Audit Trail Aktuator", "Actuator Audit Trail")}</p>
+            <h2>{t("Riwayat Eksekusi Perintah Controlling", "Control Command Execution History")}</h2>
           </div>
           <span className="subtle-chip">
-            {status?.history.length ?? 0} perintah
+            {status?.history.length ?? 0} {t("perintah", "commands")}
           </span>
         </div>
 
@@ -401,19 +411,21 @@ export function ControlPage() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Waktu</th>
-                <th>Perangkat</th>
-                <th>Perintah</th>
-                <th>Mode</th>
-                <th>Pemicu</th>
-                <th>Alasan</th>
-                <th>Status Eksekusi</th>
+                <th>{t("Waktu", "Time")}</th>
+                <th>{t("Perangkat", "Device")}</th>
+                <th>{t("Perintah", "Command")}</th>
+                <th>{t("Mode", "Mode")}</th>
+                <th>{t("Pemicu", "Trigger")}</th>
+                <th>{t("Alasan", "Reason")}</th>
+                <th>{t("Status Eksekusi", "Execution Status")}</th>
               </tr>
             </thead>
             <tbody>
               {(!status || status.history.length === 0) && (
                 <tr>
-                  <td colSpan={7}>Belum ada riwayat perintah controlling.</td>
+                  <td colSpan={7}>
+                    {t("Belum ada riwayat perintah controlling.", "No control command history yet.")}
+                  </td>
                 </tr>
               )}
               {status?.history.map((c) => (
