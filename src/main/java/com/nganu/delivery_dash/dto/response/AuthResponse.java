@@ -13,5 +13,8 @@ public class AuthResponse {
     private Long userId;
     private String name;
     private Long sessionId;
+    private boolean resumed;
+    private Double weightKg;
+    private Integer maxHr;
     private String message;
 }

@@ -13,15 +13,23 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Menyimpan scan RFID terakhir di memori.
- * Dipakai oleh halaman login (claim sekali pakai) dan admin (mendaftarkan kartu).
+ * Dipakai oleh halaman login web (claim sekali pakai), game Unity (claim terpisah),
+ * dan admin (mendaftarkan kartu).
  */
 @Slf4j
 @Service
 public class RfidScanService {
 
+    public enum Consumer {
+        WEB,
+        GAME
+    }
+
     private static final int MAX_UID_LENGTH = 20;
+    private static final long DEFAULT_GAME_TTL_SECONDS = 15;
 
     private final long ttlSeconds;
+    private final long gameTtlSeconds;
     private final long debounceSeconds;
     private final Clock clock;
     private final AtomicLong scanCounter = new AtomicLong();
@@ -30,12 +38,22 @@ public class RfidScanService {
     @Autowired
     public RfidScanService(
             @Value("${rfid.scan.ttl-seconds:60}") long ttlSeconds,
-            @Value("${rfid.scan.debounce-seconds:3}") long debounceSeconds) {
-        this(ttlSeconds, debounceSeconds, Clock.systemUTC());
+            @Value("${rfid.scan.debounce-seconds:3}") long debounceSeconds,
+            @Value("${rfid.scan.game-ttl-seconds:15}") long gameTtlSeconds) {
+        this(ttlSeconds, debounceSeconds, gameTtlSeconds, Clock.systemUTC());
+    }
+
+    public RfidScanService(long ttlSeconds, long debounceSeconds) {
+        this(ttlSeconds, debounceSeconds, DEFAULT_GAME_TTL_SECONDS, Clock.systemUTC());
     }
 
     RfidScanService(long ttlSeconds, long debounceSeconds, Clock clock) {
+        this(ttlSeconds, debounceSeconds, DEFAULT_GAME_TTL_SECONDS, clock);
+    }
+
+    RfidScanService(long ttlSeconds, long debounceSeconds, long gameTtlSeconds, Clock clock) {
         this.ttlSeconds = Math.max(1, ttlSeconds);
+        this.gameTtlSeconds = Math.max(1, Math.min(gameTtlSeconds, this.ttlSeconds));
         this.debounceSeconds = Math.max(0, debounceSeconds);
         this.clock = clock;
     }
@@ -59,20 +77,19 @@ public class RfidScanService {
         }
 
         long scanId = scanCounter.incrementAndGet();
-        lastScan = new Scan(scanId, uid, now, false);
+        lastScan = new Scan(scanId, uid, now, false, false);
         log.info("[rfid] scan #{} diterima (uid={})", scanId, mask(uid));
         return scanId;
     }
 
-    /** Scan terbaru yang masih bisa dipakai login (belum di-claim dan belum kedaluwarsa). */
+    /** Scan terbaru yang masih bisa dipakai login web (belum di-claim web dan belum kedaluwarsa). */
     public synchronized Optional<Scan> latestForLogin(long afterScanId) {
-        if (lastScan == null || lastScan.scanId() <= afterScanId || lastScan.claimed()) {
-            return Optional.empty();
-        }
-        if (isExpired(lastScan, Instant.now(clock))) {
-            return Optional.empty();
-        }
-        return Optional.of(lastScan);
+        return latestFor(Consumer.WEB, afterScanId);
+    }
+
+    /** Scan terbaru yang masih bisa di-claim game Unity (belum di-claim game dan masih segar). */
+    public synchronized Optional<Scan> latestForGame(long afterScanId) {
+        return latestFor(Consumer.GAME, afterScanId);
     }
 
     /** Scan terbaru untuk admin; scan yang sudah di-claim tetap ditampilkan agar bisa didaftarkan. */
@@ -80,26 +97,49 @@ public class RfidScanService {
         if (lastScan == null || lastScan.scanId() <= afterScanId) {
             return Optional.empty();
         }
-        if (isExpired(lastScan, Instant.now(clock))) {
+        if (isExpired(lastScan, ttlSeconds, Instant.now(clock))) {
             return Optional.empty();
         }
         return Optional.of(lastScan);
     }
 
-    /** Ambil scan untuk login. Sekali pakai: claim kedua kalinya akan gagal. */
+    /** Ambil scan untuk login web. Sekali pakai: claim kedua kalinya akan gagal. */
     public synchronized Optional<Scan> claim(long scanId) {
-        if (lastScan == null || lastScan.scanId() != scanId || lastScan.claimed()) {
+        return claimFor(Consumer.WEB, scanId);
+    }
+
+    /** Ambil scan untuk game Unity. Sekali pakai untuk game, terpisah dari claim web. */
+    public synchronized Optional<Scan> claimForGame(long scanId) {
+        return claimFor(Consumer.GAME, scanId);
+    }
+
+    private Optional<Scan> latestFor(Consumer consumer, long afterScanId) {
+        if (lastScan == null || lastScan.scanId() <= afterScanId || lastScan.claimedBy(consumer)) {
             return Optional.empty();
         }
-        if (isExpired(lastScan, Instant.now(clock))) {
+        if (isExpired(lastScan, ttlFor(consumer), Instant.now(clock))) {
             return Optional.empty();
         }
-        lastScan = new Scan(lastScan.scanId(), lastScan.uid(), lastScan.scannedAt(), true);
         return Optional.of(lastScan);
     }
 
-    private boolean isExpired(Scan scan, Instant now) {
-        return !scan.scannedAt().plusSeconds(ttlSeconds).isAfter(now);
+    private Optional<Scan> claimFor(Consumer consumer, long scanId) {
+        if (lastScan == null || lastScan.scanId() != scanId || lastScan.claimedBy(consumer)) {
+            return Optional.empty();
+        }
+        if (isExpired(lastScan, ttlFor(consumer), Instant.now(clock))) {
+            return Optional.empty();
+        }
+        lastScan = lastScan.markClaimed(consumer);
+        return Optional.of(lastScan);
+    }
+
+    private long ttlFor(Consumer consumer) {
+        return consumer == Consumer.GAME ? gameTtlSeconds : ttlSeconds;
+    }
+
+    private boolean isExpired(Scan scan, long ttl, Instant now) {
+        return !scan.scannedAt().plusSeconds(ttl).isAfter(now);
     }
 
     private boolean isDebounceExpired(Scan scan, Instant now) {
@@ -129,6 +169,19 @@ public class RfidScanService {
         return uid.substring(0, 4) + "****";
     }
 
-    public record Scan(long scanId, String uid, Instant scannedAt, boolean claimed) {
+    public record Scan(long scanId, String uid, Instant scannedAt, boolean claimedByWeb, boolean claimedByGame) {
+        public boolean claimed() {
+            return claimedByWeb || claimedByGame;
+        }
+
+        public boolean claimedBy(Consumer consumer) {
+            return consumer == Consumer.GAME ? claimedByGame : claimedByWeb;
+        }
+
+        private Scan markClaimed(Consumer consumer) {
+            return consumer == Consumer.GAME
+                    ? new Scan(scanId, uid, scannedAt, claimedByWeb, true)
+                    : new Scan(scanId, uid, scannedAt, true, claimedByGame);
+        }
     }
 }

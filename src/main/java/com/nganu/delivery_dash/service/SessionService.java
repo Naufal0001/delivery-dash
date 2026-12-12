@@ -20,7 +20,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -107,6 +109,13 @@ public class SessionService {
                 .filter(s -> !isStale(s));
     }
 
+    /** Sesi aktif sepeda saat ini (maksimal 1 karena hanya ada 1 sepeda). */
+    public Optional<Session> findCurrentActive() {
+        return sessionRepository.findActiveWithUser().stream()
+                .filter(s -> !isStale(s))
+                .findFirst();
+    }
+
     // ------------------------------------------------------------------ AKHIRI
 
     /** Diakhiri dari web dashboard: durasi dihitung server, statistik dari log sensor. */
@@ -133,12 +142,11 @@ public class SessionService {
         session.setDurationSec(request.getDurationSec());
         session.setDistanceM(request.getDistanceM());
         session.setTotalScore(request.getTotalScore());
-        session.setAvgRpm(request.getAvgRpm());
-        session.setMaxRpm(request.getMaxRpm());
-        session.setAvgBpm(request.getAvgBpm());
-        session.setMaxBpm(request.getMaxBpm());
-        session.setCaloriesKcal(request.getCaloriesKcal() != null && request.getCaloriesKcal() > 0
-                ? request.getCaloriesKcal() : null);
+        session.setAvgRpm(positiveOrNull(request.getAvgRpm()));
+        session.setMaxRpm(positiveOrNull(request.getMaxRpm()));
+        session.setAvgBpm(positiveOrNull(request.getAvgBpm()));
+        session.setMaxBpm(positiveOrNull(request.getMaxBpm()));
+        session.setCaloriesKcal(positiveOrNull(request.getCaloriesKcal()));
         applySensorStats(session, request.getDurationSec(), false);   // hanya mengisi yang null
         session.setEndTime(LocalDateTime.now());
         session.setStatus(COMPLETED);
@@ -147,10 +155,10 @@ public class SessionService {
             List<DeliveryHistory> histories = request.getDeliveries().stream()
                     .map(dto -> DeliveryHistory.builder()
                             .session(session)
-                            .packageCode(dto.getPackageCode())
+                            .packageCode(dto.getPackageCode().trim())
                             .startedAt(dto.getStartedAt() != null ? dto.getStartedAt() : session.getStartTime())
                             .deliveredAt(dto.getDeliveredAt())
-                            .status(dto.getStatus())
+                            .status(dto.getStatus().trim())
                             .distanceM(dto.getDistanceM())
                             .score(dto.getScore() != null ? dto.getScore() : 0)
                             .build())
@@ -187,6 +195,34 @@ public class SessionService {
         summary.setMaxWeightKg(maxWeight);
         summary.setCaloriesKcal(calorieService.estimate(s.getUser(), s.getWeightKg(), avgBpm, avgRpm, durationSec));
         return summary;
+    }
+
+    /** Data sensor terbaru + estimasi kalori berjalan untuk satu sesi (dipakai web & Unity). */
+    public Map<String, Object> buildLatestTelemetry(Session session) {
+        Long sessionId = session.getSessionId();
+        int durationSec = secondsBetween(session.getStartTime(), LocalDateTime.now());
+        SensorStats st = sensorLogRepository.statsForSession(sessionId);
+        Double avgBpm = st == null || st.getAvgBpm() == null ? null : round1(st.getAvgBpm());
+        Double avgRpm = st == null || st.getAvgRpm() == null ? null : round1(st.getAvgRpm());
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("sessionId", sessionId);
+        response.put("status", session.getStatus());
+        response.put("totalPoints", sensorLogRepository.countBySession_SessionId(sessionId));
+        response.put("caloriesKcal", calorieService.estimate(session.getUser(), session.getWeightKg(), avgBpm, avgRpm, durationSec));
+        sensorLogRepository.findFirstBySession_SessionIdOrderByRecordedAtDescLogIdDesc(sessionId)
+                .ifPresentOrElse(latest -> {
+                    response.put("bpm", latest.getBpm());
+                    response.put("rpm", latest.getRpm());
+                    response.put("weightKg", latest.getWeightKg());
+                    response.put("recordedAt", latest.getRecordedAt());
+                }, () -> {
+                    response.put("bpm", null);
+                    response.put("rpm", null);
+                    response.put("weightKg", null);
+                    response.put("recordedAt", null);
+                });
+        return response;
     }
 
     // ------------------------------------------------------------------ helper
@@ -253,6 +289,14 @@ public class SessionService {
     private static int secondsBetween(LocalDateTime from, LocalDateTime to) {
         if (from == null || to == null || to.isBefore(from)) return 0;
         return (int) Math.min(Integer.MAX_VALUE, Duration.between(from, to).getSeconds());
+    }
+
+    private static Double positiveOrNull(Double v) {
+        return v != null && v > 0 ? v : null;
+    }
+
+    private static Integer positiveOrNull(Integer v) {
+        return v != null && v > 0 ? v : null;
     }
 
     private static double round1(double v) {
