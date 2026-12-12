@@ -70,6 +70,36 @@ class RfidScanServiceTest {
         assertThat(RfidScanService.mask("A1B2C3D4")).isEqualTo("A1B2****");
     }
 
+    @Test
+    void webAndGameClaimsAreIndependent() {
+        MutableClock clock = new MutableClock(T0);
+        RfidScanService service = new RfidScanService(60, 3, 15, clock);
+
+        long scanId = service.record("A1B2C3D4");
+
+        assertThat(service.claim(scanId)).isPresent();
+        assertThat(service.latestForLogin(0)).isEmpty();
+        assertThat(service.latestForGame(0)).isPresent();
+        assertThat(service.claimForGame(scanId)).isPresent();
+        assertThat(service.claimForGame(scanId)).isEmpty();
+        assertThat(service.latestForGame(0)).isEmpty();
+    }
+
+    @Test
+    void gameTtlIsShorterThanWebTtl() {
+        MutableClock clock = new MutableClock(T0);
+        RfidScanService service = new RfidScanService(60, 0, 15, clock);
+
+        long scanId = service.record("A1B2C3D4");
+        assertThat(service.latestForGame(0)).isPresent();
+
+        clock.advanceSeconds(16);
+
+        assertThat(service.latestForGame(0)).isEmpty();
+        assertThat(service.claimForGame(scanId)).isEmpty();
+        assertThat(service.latestForLogin(0)).isPresent();
+    }
+
     private static final class MutableClock extends Clock {
         private Instant instant;
 
