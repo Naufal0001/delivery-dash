@@ -71,7 +71,8 @@ Test berjalan memakai H2 in-memory sehingga tidak memerlukan server MySQL yang m
 | `MQTT_RFID_FIELD` | `rfidUid` | Nama field UID di payload JSON |
 | `MQTT_RFID_SECRET` | *(kosong)* | Jika diisi, payload RFID wajib menyertakan `secret` yang sama |
 | `MQTT_QOS_DATA` | `1` | QoS subscription topic telemetry |
-| `RFID_SCAN_TTL_SECONDS` | `60` | Masa berlaku scan untuk di-claim |
+| `RFID_SCAN_TTL_SECONDS` | `60` | Masa berlaku scan untuk di-claim web/admin |
+| `RFID_SCAN_GAME_TTL_SECONDS` | `15` | Masa berlaku scan agar diambil game Unity |
 | `RFID_SCAN_DEBOUNCE_SECONDS` | `3` | UID sama dalam rentang ini diabaikan |
 
 ## Akun Bawaan (Seeder)
@@ -96,7 +97,11 @@ Authorization: Bearer <token>
 - `POST /api/auth/rfid` — Login dashboard via RFID UID (fallback manual).
 - `GET /api/auth/rfid/latest?after=0` — Scan RFID terbaru untuk halaman login (tanpa UID, `204` jika tidak ada).
 - `POST /api/auth/rfid/claim` — Tukar `scanId` menjadi token login user (sekali pakai, `409` jika sudah dipakai/kedaluwarsa).
-- `POST /api/game/auth` — Autentikasi RFID dari Unity dan memulai/melanjutkan sesi aktif.
+- `GET /api/game/rfid/latest?after=0` — Polling scan RFID terbaru dari MQTT untuk layar Tap RFID Unity (tanpa UID, `204` jika belum ada).
+- `POST /api/game/rfid/claim` — Tukar `scanId` menjadi sesi permainan aktif untuk Unity (sekali pakai, terpisah dari claim web).
+- `POST /api/game/auth` — Autentikasi RFID langsung dari Unity menggunakan `rfidUid` dan memulai/melanjutkan sesi aktif.
+- `GET /api/game/session/active` — Cek sesi aktif sepeda saat ini (mis. jika sesi dimulai dari Web Dashboard).
+- `GET /api/game/session/{id}/latest` — Data sensor terbaru dan status sesi untuk Unity.
 - `POST /api/game/session/{id}/end` — Mengakhiri sesi dari Unity beserta ringkasan & `deliveries`.
 - `GET /api/game/session/{id}/chart` — Mengambil data grafik BPM & RPM sesi.
 - `GET /api/mqtt/status` — Status koneksi MQTT dan statistik payload terakhir.
@@ -153,6 +158,96 @@ Catatan:
 - Jika `MQTT_RFID_SECRET` diisi, payload RFID tanpa `secret` yang cocok akan diabaikan.
 - Broker HiveMQ publik: gunakan secret dan jangan mengekspos backend ke internet.
 - Firmware lengkap + wiring ada di [`firmware/README.md`](firmware/README.md).
+
+## Kontrak API Unity (`/api/game/*`)
+
+Unity berkomunikasi ke backend melalui HTTP REST API (tanpa token; data sensor BPM/RPM/Weight tetap dikirim dari ESP32 via MQTT dan otomatis tersimpan ke sesi aktif).
+
+### Alur RFID → Game (Unity)
+
+1. Pengguna menempelkan kartu ke RFID reader (ESP32 → MQTT → Backend).
+2. Saat berada di layar **"Tap RFID"**, Unity melakukan polling ke `GET /api/game/rfid/latest?after=<lastScanId>` tiap ~1 detik.
+3. Jika mendapat `200 OK` (`{"scanId": 5, "scannedAt": "..."}`), Unity memanggil `POST /api/game/rfid/claim` dengan body `{"scanId": 5}`.
+4. Backend memvalidasi pengguna dan memulai/melanjutkan sesi, lalu mengembalikan respons `AuthResponse` (format sama dengan `/api/game/auth`).
+5. Setelah mendapat `sessionId`, Unity memantau sensor lewat `GET /api/game/session/{id}/latest` dan mengakhiri permainan lewat `POST /api/game/session/{id}/end`.
+
+Status respons umum:
+- `204 No Content` pada `/rfid/latest` bila belum ada scan baru yang segar (batas kesegaran game default 15 detik, `RFID_SCAN_GAME_TTL_SECONDS`).
+- `403 Forbidden` (akun tidak aktif), `404 Not Found` (RFID belum terdaftar), `409 Conflict` (scan sudah di-claim/kedaluwarsa, atau sepeda sedang dipakai user lain).
+- Status claim web (`/api/auth/rfid/claim`) dan game (`/api/game/rfid/claim`) terpisah sehingga keduanya tidak saling mengambil scan.
+
+Contoh referensi coroutine Unity C# (`UnityWebRequest`):
+```csharp
+IEnumerator PollRfidForGame(long lastScanId) {
+    using var req = UnityWebRequest.Get($"{baseUrl}/api/game/rfid/latest?after={lastScanId}");
+    yield return req.SendWebRequest();
+    if (req.responseCode == 200) {
+        var scan = JsonUtility.FromJson<RfidScanDto>(req.downloadHandler.text);
+        // Lalu POST /api/game/rfid/claim dengan {"scanId": scan.scanId}
+    }
+}
+```
+
+### 1. Mulai / Lanjutkan Sesi Langsung (`POST /api/game/auth`)
+Request:
+```json
+{ "rfidUid": "A1B2C3D4" }
+```
+Response `200 OK`:
+```json
+{
+  "userId": 1,
+  "name": "Mas Ogi",
+  "sessionId": 15,
+  "resumed": false,
+  "weightKg": 65.0,
+  "maxHr": 198,
+  "message": "Login berhasil, sesi permainan dimulai"
+}
+```
+Error umum: `400` (`rfidUid` kosong/lebih dari 20 karakter), `403` (akun nonaktif), `404` (RFID tidak terdaftar), `409` (sepeda sedang dipakai user lain).
+
+### 2. Cek Sesi Aktif (`GET /api/game/session/active`)
+Response `200 OK`:
+```json
+{
+  "active": true,
+  "sessionId": 15,
+  "userId": 1,
+  "name": "Mas Ogi",
+  "weightKg": 65.0,
+  "maxHr": 198,
+  "startTime": "2026-12-05T14:20:00",
+  "durationSec": 45
+}
+```
+Jika tidak ada sesi aktif, `active` bernilai `false` dan field lainnya `null`.
+
+### 3. Akhiri Sesi (`POST /api/game/session/{sessionId}/end`)
+Request:
+```json
+{
+  "distanceM": 1250.5,
+  "durationSec": 300,
+  "caloriesKcal": 0,
+  "totalScore": 350,
+  "deliveries": [
+    {
+      "packageCode": "PKG-001",
+      "startedAt": "2026-12-05T14:20:00",
+      "deliveredAt": "2026-12-05T14:22:10",
+      "status": "delivered",
+      "distanceM": 600.0,
+      "score": 200
+    }
+  ]
+}
+```
+Catatan:
+- `distanceM`, `durationSec`, `caloriesKcal`, `totalScore` wajib diisi (`>= 0`).
+- Jika `caloriesKcal`, `distanceM`, `avgRpm`, `maxRpm`, `avgBpm`, atau `maxBpm` bernilai `null` atau `<= 0`, backend otomatis melengkapinya dari `SensorLog` hasil MQTT.
+- Pada `deliveries`: `packageCode` (maks 30 karakter) dan `status` (maks 20 karakter, mis. `on_going`/`delivered`/`failed`) wajib diisi.
+- Mengakhiri sesi yang sudah `completed`/`abandoned` akan mengembalikan `409 Conflict`.
 
 ## Catatan Penting
 - **Endpoint `/api/game/*` untuk Unity sengaja dibiarkan tanpa token** agar kompatibel dengan klien game yang ada saat ini.
