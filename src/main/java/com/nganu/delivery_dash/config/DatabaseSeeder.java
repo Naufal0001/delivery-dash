@@ -54,7 +54,7 @@ public class DatabaseSeeder implements CommandLineRunner {
                 .name("Mas Ogi")
                 .email("ogi@anu.com")
                 .password(passwordService.hash("ogi123"))
-                .rfidUid("RFID-USER-01")
+                .rfidUid("041E310A7D7880")
                 .birthDate(LocalDate.of(2004, 5, 15))
                 .gender("L")
                 .weightKg(65.0)
@@ -64,8 +64,8 @@ public class DatabaseSeeder implements CommandLineRunner {
                 .build();
 
         User riderManualOnly = User.builder()
-                .name("Siti Aminah")
-                .email("siti@deliverydash.com")
+                .name("mas jodi")
+                .email("jodi@deliverydash.com")
                 .password(passwordService.hash("user123"))
                 .rfidUid(null) // Menguji akun tanpa kartu RFID
                 .birthDate(LocalDate.of(2003, 9, 20))
