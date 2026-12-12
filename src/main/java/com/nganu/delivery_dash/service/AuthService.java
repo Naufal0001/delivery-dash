@@ -63,7 +63,10 @@ public class AuthService {
      * Login Opsional via RFID untuk Web Dashboard (Admin maupun User).
      */
     public LoginResponse loginWithRfid(RfidAuthRequest request) {
-        String uid = request.getRfidUid().trim();
+        String uid = RfidScanService.normalize(request.getRfidUid());
+        if (uid == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "UID RFID tidak valid");
+        }
 
         Optional<Admin> adminOpt = adminRepository.findByRfidUid(uid);
         if (adminOpt.isPresent()) {

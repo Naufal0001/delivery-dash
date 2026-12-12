@@ -71,13 +71,15 @@ export function AuthPage({
         setScanStatus(`Selamat datang, ${user.name}!`)
         onLoginRef.current(user)
       } catch (err) {
-        if (err instanceof ApiError && [404, 409, 410].includes(err.status)) {
+        if (err instanceof ApiError && [403, 404, 409, 410].includes(err.status)) {
           lastScanTimeRef.current = scan.scannedAt
           if (!cancelled) {
             setScanStatus(
-              err.status === 404
-                ? 'Kartu belum terdaftar. Hubungi admin untuk mendaftarkan kartu.'
-                : 'Scan sudah dipakai atau kedaluwarsa. Tempelkan kartu lagi.',
+              err.status === 403
+                ? 'Akun pengguna tidak aktif. Hubungi admin.'
+                : err.status === 404
+                  ? 'Kartu belum terdaftar. Hubungi admin untuk mendaftarkan kartu.'
+                  : 'Scan sudah dipakai atau kedaluwarsa. Tempelkan kartu lagi.',
             )
           }
         }
