@@ -17,8 +17,6 @@ import org.eclipse.paho.client.mqttv3.MqttException;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.json.JsonParser;
-import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
@@ -41,7 +39,7 @@ public class MqttTestListener implements MqttCallbackExtended {
 
     @Value("${mqtt.enabled:true}")
     private boolean enabled;
-    @Value("${mqtt.broker:tcp://broker.hivemq.com:1883}")
+    @Value("${mqtt.broker:tcp://192.168.20.152:1883}")
     private String broker;
     @Value("${mqtt.topic.data:itenas/d11/deliverydash/telemetry}")
     private String topicData;
@@ -59,7 +57,6 @@ public class MqttTestListener implements MqttCallbackExtended {
     private final TelemetryService telemetryService;
     private final SystemLogService systemLogService;
     private final RfidScanService rfidScanService;
-    private final JsonParser jsonParser = JsonParserFactory.getJsonParser();
     @Value("${mqtt.topic.control:itenas/d11/deliverydash/control}")
     private String topicControl;
     @Value("${mqtt.topic.control-ack:itenas/d11/deliverydash/control/ack}")
@@ -92,7 +89,8 @@ public class MqttTestListener implements MqttCallbackExtended {
         rfidField = (rfidField == null || rfidField.isBlank()) ? "rfidUid" : rfidField.trim();
         rfidSecret = rfidSecret == null ? "" : rfidSecret.trim();
 
-        // Jika topic RFID disamakan dengan topic telemetry/status, anggap tidak ada topic terpisah.
+        // Jika topic RFID disamakan dengan topic telemetry/status, anggap tidak ada
+        // topic terpisah.
         if (topicRfid.equals(topicData) || topicRfid.equals(topicStatus)) {
             topicRfid = "";
         }
@@ -173,7 +171,8 @@ public class MqttTestListener implements MqttCallbackExtended {
         log.info("[mqtt] connected to {} (reconnect={}) | subscribing to {}",
                 serverURI, reconnect, String.join(", ", topics));
         if (reconnect) {
-            dbWorker.submit(() -> systemLogService.record(SystemLogService.MQTT_CONNECTED, "Tersambung kembali ke " + serverURI));
+            dbWorker.submit(() -> systemLogService.record(SystemLogService.MQTT_CONNECTED,
+                    "Tersambung kembali ke " + serverURI));
         }
         try {
             client.subscribe(topicArr, qosArr, null, new IMqttActionListener() {
@@ -196,7 +195,8 @@ public class MqttTestListener implements MqttCallbackExtended {
     public void connectionLost(Throwable cause) {
         String reason = cause == null ? "?" : cause.getMessage();
         log.warn("[mqtt] connection lost: {}", reason);
-        dbWorker.submit(() -> systemLogService.record(SystemLogService.MQTT_DISCONNECT, "Koneksi broker terputus: " + reason));
+        dbWorker.submit(
+                () -> systemLogService.record(SystemLogService.MQTT_DISCONNECT, "Koneksi broker terputus: " + reason));
     }
 
     @Override
@@ -205,7 +205,8 @@ public class MqttTestListener implements MqttCallbackExtended {
 
         if (topicStatus.equals(topic)) {
             if (!text.equals(masterStatus)) {
-                dbWorker.submit(() -> systemLogService.record(SystemLogService.MASTER_STATUS, "Status master: " + text));
+                dbWorker.submit(
+                        () -> systemLogService.record(SystemLogService.MASTER_STATUS, "Status master: " + text));
             }
             masterStatus = text;
             log.info("[mqtt] master status = {}", text);
@@ -265,11 +266,7 @@ public class MqttTestListener implements MqttCallbackExtended {
     }
 
     private Map<String, Object> parseJson(String text) {
-        try {
-            return jsonParser.parseMap(text);
-        } catch (RuntimeException e) {
-            return null;
-        }
+        return MqttPayloadParser.parseOrNull(text);
     }
 
     private void recordRfid(String uid, String source) {
@@ -286,8 +283,8 @@ public class MqttTestListener implements MqttCallbackExtended {
         if (map == null) {
             return null;
         }
-        String raw = firstString(map, rfidField, "rfidUid", "rfid_uid", "rfid", "cardUid");
-        if (raw == null) {
+        String raw = firstRfidString(map, rfidField, "rfidUid", "rfid_uid", "rfid", "cardUid");
+        if (raw == null || isEmptyRfidPlaceholder(raw)) {
             return null;
         }
         if (!rfidSecret.isEmpty()) {
@@ -305,17 +302,31 @@ public class MqttTestListener implements MqttCallbackExtended {
         return uid;
     }
 
-    private static String firstString(Map<String, Object> map, String... keys) {
+    private static String firstRfidString(Map<String, Object> map, String... keys) {
         for (String key : keys) {
             if (key == null || key.isBlank()) {
                 continue;
             }
             Object value = map.get(key);
             if (value instanceof String s && !s.isBlank()) {
-                return s;
+                return s.trim();
+            }
+            if (value instanceof Number n && n.longValue() != 0) {
+                return String.valueOf(n.longValue());
             }
         }
         return null;
+    }
+
+    /** Abaikan nilai placeholder saat tidak ada kartu ditempel (mis. rfid=0 pada payload CSV ESP32). */
+    private static boolean isEmptyRfidPlaceholder(String raw) {
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
+        return upper.isEmpty()
+                || upper.equals("0")
+                || upper.equals("00")
+                || upper.equals("NONE")
+                || upper.equals("NULL")
+                || upper.equals("-");
     }
 
     private static boolean hasSensorData(Map<String, Object> map) {
@@ -334,13 +345,15 @@ public class MqttTestListener implements MqttCallbackExtended {
         if (map == null) {
             return text;
         }
-        String raw = firstString(map, rfidField, "rfidUid", "rfid_uid", "rfid", "cardUid");
-        if (raw == null) {
+        String raw = firstRfidString(map, rfidField, "rfidUid", "rfid_uid", "rfid", "cardUid");
+        if (raw == null || isEmptyRfidPlaceholder(raw)) {
             return text;
         }
         String normalized = RfidScanService.normalize(raw);
         String masked = RfidScanService.mask(normalized != null ? normalized : raw.trim().toUpperCase(Locale.ROOT));
-        return text.replace("\"" + raw + "\"", "\"" + masked + "\"");
+        return text
+                .replace("\"" + raw + "\"", "\"" + masked + "\"")
+                .replace("=" + raw, "=" + masked);
     }
 
     /** Mengirim perintah kontrol aktuator (mis. buzzer) ke broker MQTT. */

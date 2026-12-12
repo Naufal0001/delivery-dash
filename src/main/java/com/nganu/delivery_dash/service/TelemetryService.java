@@ -2,12 +2,11 @@ package com.nganu.delivery_dash.service;
 
 import com.nganu.delivery_dash.entity.SensorLog;
 import com.nganu.delivery_dash.entity.Session;
+import com.nganu.delivery_dash.mqtt.MqttPayloadParser;
 import com.nganu.delivery_dash.repository.SensorLogRepository;
 import com.nganu.delivery_dash.repository.SessionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.json.JsonParser;
-import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,12 +22,11 @@ public class TelemetryService {
     private final SessionRepository sessionRepository;
     private final SensorLogRepository sensorLogRepository;
     private final ControlService controlService;
-    private final JsonParser jsonParser = JsonParserFactory.getJsonParser();
 
     @Transactional
     public String handlePayload(String json) {
         try {
-            Map<String, Object> m = jsonParser.parseMap(json);
+            Map<String, Object> m = MqttPayloadParser.parse(json);
 
             // Version opsional: jika dikirim wajib 1, jika tidak dikirim dianggap 1
             if (m.containsKey("v") && m.get("v") != null) {
