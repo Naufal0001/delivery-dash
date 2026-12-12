@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLanguage } from '../i18n/LanguageContext'
 import { Icon } from '../components/Icon'
 import { SessionChart } from '../components/SessionChart'
 import { StatCard } from '../components/StatCard'
 import {
   assignUserRfidApi,
   clearUserRfidApi,
+  createAdminUserApi,
   fetchAdminOverviewApi,
   fetchAdminSessionsApi,
   fetchAdminUsersApi,
@@ -33,6 +35,7 @@ export function AdminDashboardPage({
   onLogout: () => void
   embedded?: boolean
 }) {
+  const { t } = useLanguage()
   const [overview, setOverview] = useState<AdminOverview | null>(null)
   const [sessions, setSessions] = useState<SessionSummary[]>([])
   const [users, setUsers] = useState<ServerProfile[]>([])
@@ -45,6 +48,12 @@ export function AdminDashboardPage({
   const [rfidUidInput, setRfidUidInput] = useState('')
   const [rfidStatus, setRfidStatus] = useState('')
   const [rfidBusy, setRfidBusy] = useState(false)
+  const [addUserOpen, setAddUserOpen] = useState(false)
+  const [newUserName, setNewUserName] = useState('')
+  const [newUserEmail, setNewUserEmail] = useState('')
+  const [newUserPassword, setNewUserPassword] = useState('')
+  const [addUserError, setAddUserError] = useState('')
+  const [addUserBusy, setAddUserBusy] = useState(false)
   const rfidLastScanIdRef = useRef(0)
   const rfidReadyRef = useRef(false)
 
@@ -82,6 +91,59 @@ export function AdminDashboardPage({
       setError(err instanceof Error ? err.message : 'Gagal mengakhiri sesi')
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const openAddUserModal = () => {
+    setNewUserName('')
+    setNewUserEmail('')
+    setNewUserPassword('')
+    setAddUserError('')
+    setAddUserOpen(true)
+  }
+
+  const closeAddUserModal = () => {
+    if (addUserBusy) return
+    setAddUserOpen(false)
+    setAddUserError('')
+  }
+
+  const submitAddUser = async (event: FormEvent) => {
+    event.preventDefault()
+    const trimmedName = newUserName.trim()
+    const trimmedEmail = newUserEmail.trim()
+    if (!trimmedName) {
+      setAddUserError(t('Nama tidak boleh kosong.', 'Name is required.'))
+      return
+    }
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setAddUserError(t('Masukkan alamat email yang valid.', 'Please enter a valid email address.'))
+      return
+    }
+    if (newUserPassword.length < 6) {
+      setAddUserError(t('Password minimal 6 karakter.', 'Password must be at least 6 characters.'))
+      return
+    }
+
+    setAddUserBusy(true)
+    setAddUserError('')
+    try {
+      await createAdminUserApi({
+        name: trimmedName,
+        email: trimmedEmail,
+        password: newUserPassword,
+      })
+      setAddUserOpen(false)
+      setTab('users')
+      await refresh()
+    } catch (err) {
+      setAddUserError(
+        err instanceof Error
+          ? err.message
+          : t('Gagal menambahkan user baru.', 'Failed to add new user.'),
+      )
+    } finally {
+      setAddUserBusy(false)
     }
   }
 
@@ -189,26 +251,23 @@ export function AdminDashboardPage({
             <span className="brand-mark">
               <Icon name="bike" size={22} />
             </span>
-            <div>
-              <p className="topbar__eyebrow">Administrator Workspace</p>
-              <h1>Admin Panel</h1>
-            </div>
+            <h1>{t('Panel Admin', 'Admin Panel')}</h1>
           </div>
           <div className="topbar__actions">
             <span className="subtle-chip">{admin.name}</span>
             <button className="logout-button" onClick={onLogout} type="button">
               <Icon name="logout" size={18} />
-              <span>Logout</span>
+              <span>{t('Keluar', 'Logout')}</span>
             </button>
           </div>
         </header>
       )}
 
-      <main className={embedded ? '' : 'admin-main'}>
+      <main className={embedded ? 'admin-embedded-main' : 'admin-main'}>
         {error && (
           <div className="app-notice" role="alert">
             <span>{error}</span>
-            <button aria-label="Tutup pesan" onClick={() => setError('')} type="button">
+            <button aria-label={t('Tutup pesan', 'Close message')} onClick={() => setError('')} type="button">
               ×
             </button>
           </div>
@@ -216,23 +275,23 @@ export function AdminDashboardPage({
 
         <div className="stats-grid">
           <StatCard
-            detail="Akun rider terdaftar"
+            detail={t('Akun pengendara terdaftar', 'Registered rider accounts')}
             icon="profile"
-            label="Users"
+            label={t('Pengguna', 'Users')}
             unit=""
             value={overview ? String(overview.totalUsers) : '--'}
           />
           <StatCard
-            detail={overview ? `${overview.abandonedSessions} ditutup otomatis` : '-'}
+            detail={overview ? `${overview.abandonedSessions} ${t('ditutup otomatis', 'auto-closed')}` : '-'}
             icon="history"
-            label="Sessions"
+            label={t('Sesi', 'Sessions')}
             unit=""
             value={overview ? String(overview.totalSessions) : '--'}
           />
           <StatCard
-            detail="Sesi selesai normal"
+            detail={t('Sesi selesai normal', 'Completed normally')}
             icon="score"
-            label="Completed"
+            label={t('Selesai', 'Completed')}
             unit=""
             value={overview ? String(overview.completedSessions) : '--'}
           />
@@ -244,9 +303,9 @@ export function AdminDashboardPage({
             value={!mqtt ? '--' : !mqtt.enabled ? 'Off' : mqtt.mqttConnected ? 'Online' : 'Offline'}
           />
           <StatCard
-            detail={mqtt?.lastMessageAt ? `Terakhir ${formatSessionDate(mqtt.lastMessageAt)}` : 'Belum ada data'}
+            detail={mqtt?.lastMessageAt ? `${t('Terakhir', 'Last')} ${formatSessionDate(mqtt.lastMessageAt)}` : t('Belum ada data', 'No data yet')}
             icon="heart"
-            label="Sensor data"
+            label={t('Data sensor', 'Sensor data')}
             unit="msg"
             value={mqtt ? String(mqtt.messageCount) : '--'}
           />
@@ -257,12 +316,19 @@ export function AdminDashboardPage({
             <span className={`status-dot ${active ? 'status-dot--active' : 'status-dot--neutral'}`} />
           </div>
           <div className="session-card__content">
-            <p className="section-kicker">Status sepeda</p>
-            <h2>{active ? `Dipakai ${active.userName} (sesi #${active.sessionId})` : 'Sepeda tersedia'}</h2>
+            <p className="section-kicker">{t('Status sepeda', 'Bike status')}</p>
+            <h2>
+              {active
+                ? t(`Dipakai ${active.userName} (sesi #${active.sessionId})`, `In use by ${active.userName} (session #${active.sessionId})`)
+                : t('Sepeda tersedia', 'Bike available')}
+            </h2>
             <p>
               {active
-                ? `Mulai ${formatSessionDate(active.startTime)}. Akhiri paksa jika rider lupa menekan Stop.`
-                : 'Tidak ada sesi aktif.'}
+                ? t(
+                    `Mulai ${formatSessionDate(active.startTime)}. Akhiri paksa jika pengendara lupa menekan Stop.`,
+                    `Started ${formatSessionDate(active.startTime)}. Force stop if rider forgot to press Stop.`,
+                  )
+                : t('Tidak ada sesi aktif.', 'No active session.')}
             </p>
           </div>
           {active && (
@@ -272,7 +338,7 @@ export function AdminDashboardPage({
               onClick={() => forceStop(active.sessionId)}
               type="button"
             >
-              Akhiri paksa
+              {t('Akhiri paksa', 'Force stop')}
             </button>
           )}
         </section>
@@ -282,9 +348,9 @@ export function AdminDashboardPage({
             <div className="admin-tabs" role="tablist">
               {(
                 [
-                  ['sessions', `Sesi (${sessions.length})`],
-                  ['users', `Users (${users.length})`],
-                  ['logs', `System log (${logs.length})`],
+                  ['sessions', `${t('Sesi', 'Sessions')} (${sessions.length})`],
+                  ['users', `${t('Pengguna', 'Users')} (${users.length})`],
+                  ['logs', `${t('Log Sistem', 'System Log')} (${logs.length})`],
                 ] as Array<[Tab, string]>
               ).map(([key, label]) => (
                 <button
@@ -299,7 +365,10 @@ export function AdminDashboardPage({
                 </button>
               ))}
             </div>
-            <span className="subtle-chip">Auto-refresh 5 dtk</span>
+            <button className="primary-button admin-add-user-btn" onClick={openAddUserModal} type="button">
+              <Icon name="profile" size={16} />
+              <span>{t('Tambah user', 'Add User')}</span>
+            </button>
           </div>
 
           {tab === 'sessions' && (
@@ -308,20 +377,20 @@ export function AdminDashboardPage({
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Rider</th>
-                    <th>Mulai</th>
-                    <th>Durasi</th>
-                    <th>BPM rata2</th>
-                    <th>Weight rata2</th>
-                    <th>Kalori</th>
-                    <th>Skor</th>
+                    <th>{t('Pengendara', 'Rider')}</th>
+                    <th>{t('Mulai', 'Start')}</th>
+                    <th>{t('Durasi', 'Duration')}</th>
+                    <th>{t('BPM rata-rata', 'Avg BPM')}</th>
+                    <th>{t('Berat rata-rata', 'Avg Weight')}</th>
+                    <th>{t('Kalori', 'Calories')}</th>
+                    <th>{t('Skor', 'Score')}</th>
                     <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sessions.length === 0 && (
                     <tr>
-                      <td colSpan={9}>Belum ada sesi.</td>
+                      <td colSpan={9}>{t('Belum ada sesi.', 'No sessions yet.')}</td>
                     </tr>
                   )}
                   {sessions.map((s) => (
@@ -343,12 +412,12 @@ export function AdminDashboardPage({
                 <table className="admin-table">
                   <thead>
                     <tr>
-                      <th>Nama</th>
+                      <th>{t('Nama', 'Name')}</th>
                       <th>Email</th>
                       <th>RFID UID</th>
-                      <th>Berat / Tinggi</th>
+                      <th>{t('Berat / Tinggi', 'Weight / Height')}</th>
                       <th>Status</th>
-                      <th>Aksi</th>
+                      <th>{t('Aksi', 'Actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -362,7 +431,7 @@ export function AdminDashboardPage({
                         </td>
                         <td>
                           <span className={`status-pill status-pill--${u.isActive ? 'completed' : 'abandoned'}`}>
-                            {u.isActive ? 'Aktif' : 'Nonaktif'}
+                            {u.isActive ? t('Aktif', 'Active') : t('Nonaktif', 'Inactive')}
                           </span>
                         </td>
                         <td>
@@ -373,7 +442,7 @@ export function AdminDashboardPage({
                               onClick={() => void openRfidPanel(u)}
                               type="button"
                             >
-                              {u.hasRfid ? 'Ganti RFID' : 'Daftarkan RFID'}
+                              {u.hasRfid ? t('Ganti RFID', 'Change RFID') : t('Daftarkan RFID', 'Register RFID')}
                             </button>
                             <button
                               className="ghost-button"
@@ -381,7 +450,7 @@ export function AdminDashboardPage({
                               onClick={() => toggleUser(u)}
                               type="button"
                             >
-                              {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                              {u.isActive ? t('Nonaktifkan', 'Deactivate') : t('Aktifkan', 'Activate')}
                             </button>
                           </div>
                         </td>
@@ -394,22 +463,25 @@ export function AdminDashboardPage({
               {rfidTarget && (
                 <div className="rfid-admin-panel">
                   <div>
-                    <p className="section-kicker">Registrasi Kartu RFID</p>
+                    <p className="section-kicker">{t('Registrasi Kartu RFID', 'RFID Card Registration')}</p>
                     <h3>{rfidTarget.name}</h3>
                     <p>{rfidTarget.email}</p>
                     <p className="rfid-admin-panel__hint">
-                      Tap kartu ke reader. UID akan terisi otomatis, lalu klik Simpan.
+                      {t(
+                        'Tap kartu ke reader. UID akan terisi otomatis, lalu klik Simpan.',
+                        'Tap card on the reader. UID will fill automatically, then click Save.',
+                      )}
                     </p>
                   </div>
                   <div className="auth-form">
-                    <label htmlFor="admin-rfid-uid">UID Kartu RFID</label>
+                    <label htmlFor="admin-rfid-uid">{t('UID Kartu RFID', 'RFID Card UID')}</label>
                     <input
                       id="admin-rfid-uid"
                       onChange={(e) => {
                         setRfidUidInput(e.target.value)
                         setRfidStatus('')
                       }}
-                      placeholder="Contoh: A1B2C3D4"
+                      placeholder={t('Contoh: A1B2C3D4', 'Example: A1B2C3D4')}
                       value={rfidUidInput}
                     />
                     {rfidStatus && (
@@ -424,7 +496,7 @@ export function AdminDashboardPage({
                         onClick={() => void saveRfid()}
                         type="button"
                       >
-                        {rfidBusy ? 'Menyimpan…' : 'Simpan'}
+                        {rfidBusy ? t('Menyimpan…', 'Saving…') : t('Simpan', 'Save')}
                       </button>
                       {rfidTarget.hasRfid && (
                         <button
@@ -433,7 +505,7 @@ export function AdminDashboardPage({
                           onClick={() => void clearRfid()}
                           type="button"
                         >
-                          Hapus
+                          {t('Hapus', 'Remove')}
                         </button>
                       )}
                       <button
@@ -442,7 +514,7 @@ export function AdminDashboardPage({
                         onClick={closeRfidPanel}
                         type="button"
                       >
-                        Tutup
+                        {t('Tutup', 'Close')}
                       </button>
                     </div>
                   </div>
@@ -456,15 +528,15 @@ export function AdminDashboardPage({
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Waktu</th>
-                    <th>Tipe</th>
-                    <th>Pesan</th>
+                    <th>{t('Waktu', 'Time')}</th>
+                    <th>{t('Tipe', 'Type')}</th>
+                    <th>{t('Pesan', 'Message')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {logs.length === 0 && (
                     <tr>
-                      <td colSpan={3}>Belum ada kejadian tercatat.</td>
+                      <td colSpan={3}>{t('Belum ada kejadian tercatat.', 'No events recorded yet.')}</td>
                     </tr>
                   )}
                   {logs.map((l) => (
@@ -482,6 +554,94 @@ export function AdminDashboardPage({
           )}
         </section>
       </main>
+
+      {addUserOpen && (
+        <div className="admin-modal-backdrop" onClick={closeAddUserModal} role="presentation">
+          <div
+            aria-labelledby="add-user-modal-title"
+            aria-modal="true"
+            className="admin-modal"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+          >
+            <div className="admin-modal__header">
+              <h2 id="add-user-modal-title">{t('Tambah User Baru', 'Add New User')}</h2>
+              <button
+                aria-label={t('Tutup', 'Close')}
+                className="icon-button"
+                disabled={addUserBusy}
+                onClick={closeAddUserModal}
+                type="button"
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+
+            <form className="auth-form" onSubmit={submitAddUser}>
+              <label htmlFor="admin-new-name">{t('Nama', 'Name')}</label>
+              <input
+                autoFocus
+                id="admin-new-name"
+                onChange={(e) => {
+                  setNewUserName(e.target.value)
+                  if (addUserError) setAddUserError('')
+                }}
+                placeholder={t('Masukkan nama lengkap', 'Enter full name')}
+                required
+                type="text"
+                value={newUserName}
+              />
+
+              <label htmlFor="admin-new-email">Email</label>
+              <input
+                id="admin-new-email"
+                onChange={(e) => {
+                  setNewUserEmail(e.target.value)
+                  if (addUserError) setAddUserError('')
+                }}
+                placeholder="nama@email.com"
+                required
+                type="email"
+                value={newUserEmail}
+              />
+
+              <label htmlFor="admin-new-password">{t('Password', 'Password')}</label>
+              <input
+                id="admin-new-password"
+                minLength={6}
+                onChange={(e) => {
+                  setNewUserPassword(e.target.value)
+                  if (addUserError) setAddUserError('')
+                }}
+                placeholder={t('Minimal 6 karakter', 'Minimum 6 characters')}
+                required
+                type="password"
+                value={newUserPassword}
+              />
+
+              {addUserError && (
+                <p className="auth-message auth-message--error" role="alert">
+                  {addUserError}
+                </p>
+              )}
+
+              <div className="admin-modal__actions">
+                <button
+                  className="ghost-button"
+                  disabled={addUserBusy}
+                  onClick={closeAddUserModal}
+                  type="button"
+                >
+                  {t('Batal', 'Cancel')}
+                </button>
+                <button className="primary-button" disabled={addUserBusy} type="submit">
+                  {addUserBusy ? t('Menyimpan…', 'Saving…') : t('Simpan User', 'Save User')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

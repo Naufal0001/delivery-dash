@@ -158,11 +158,14 @@ public class IotMonitoringService {
     }
 
     public Map<String, Object> getSensorDetail(String rawSensorType, int rawDays, String rawSource,
-                                               Long requestedUserId, AuthPrincipal me) {
+                                               Long requestedUserId, int rawRecordLimit, int rawRecordOffset,
+                                               AuthPrincipal me) {
         String sensorType = validateSensorType(rawSensorType, false);
         int days = validateDays(rawDays);
         String dbSource = normalizeSourceFilter(rawSource);
         Long effectiveUserId = resolveEffectiveUserId(me, requestedUserId);
+        int recordLimit = Math.max(1, Math.min(rawRecordLimit, 500));
+        int recordOffset = Math.max(0, rawRecordOffset);
 
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime since = now.minusDays(days);
@@ -198,8 +201,10 @@ public class IotMonitoringService {
         List<Map<String, Object>> distribution = computeDistribution(filtered, sensorType, setting);
 
         List<Map<String, Object>> records = new ArrayList<>();
-        int startIdx = Math.max(0, filtered.size() - 100);
-        for (int i = filtered.size() - 1; i >= startIdx; i--) {
+        int totalRecords = filtered.size();
+        int endIdx = Math.max(0, totalRecords - recordOffset);
+        int startIdx = Math.max(0, endIdx - recordLimit);
+        for (int i = endIdx - 1; i >= startIdx; i--) {
             SensorLog l = filtered.get(i);
             Double val = extractSensorValue(l, sensorType);
             Map<String, Object> rec = new LinkedHashMap<>();
@@ -245,6 +250,9 @@ public class IotMonitoringService {
         out.put("dailyBuckets", dailyBuckets);
         out.put("distribution", distribution);
         out.put("records", records);
+        out.put("recordTotal", totalRecords);
+        out.put("recordOffset", recordOffset);
+        out.put("recordLimit", recordLimit);
         return out;
     }
 

@@ -8,7 +8,6 @@ export function SessionCard({ active }: { active: boolean }) {
         <span className={`status-dot ${active ? 'status-dot--active' : 'status-dot--neutral'}`} />
       </div>
       <div className="session-card__content">
-        <p className="section-kicker">Session status</p>
         <h2 id="session-title">{active ? 'Active Session' : 'No Active Session'}</h2>
         <p>
           {active

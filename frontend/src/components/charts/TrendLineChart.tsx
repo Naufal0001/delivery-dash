@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLanguage } from '../../i18n/LanguageContext'
 
 export type TrendPoint = {
   label: string
@@ -15,9 +16,9 @@ export function TrendLineChart({
   points,
   unit,
   threshold,
-  thresholdLabel = 'Batas Aman',
+  thresholdLabel,
   lineColor = '#30390d',
-  emptyText = 'Belum ada data historis pada periode ini.',
+  emptyText,
 }: {
   points: TrendPoint[]
   unit: string
@@ -26,10 +27,11 @@ export function TrendLineChart({
   lineColor?: string
   emptyText?: string
 }) {
+  const { lang, t } = useLanguage()
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
 
   if (points.length === 0) {
-    return <p className="chart-message">{emptyText}</p>
+    return <p className="chart-message">{emptyText ?? t('Belum ada data historis pada periode ini.', 'No historical data in this period.')}</p>
   }
 
   const values = points.map((p) => p.value)
@@ -140,10 +142,10 @@ export function TrendLineChart({
       <div className="iot-chart-footer">
         <div className="iot-chart-legends">
           <span className="legend">
-            <i style={{ background: lineColor }} /> Data Live ({unit})
+            <i style={{ background: lineColor }} /> {t(`Data Live (${unit})`, `Live Data (${unit})`)}
           </span>
           <span className="legend">
-            <i style={{ background: '#7c5800' }} /> Data Import
+            <i style={{ background: '#7c5800' }} /> {t('Data Import', 'Imported Data')}
           </span>
         </div>
         {active ? (
@@ -152,7 +154,9 @@ export function TrendLineChart({
             {active.point.source ? `(${active.point.source})` : ''}
           </span>
         ) : (
-          <span className="legend-note">{points.length} titik ditampilkan</span>
+          <span className="legend-note">
+            {lang === 'id' ? `${points.length} titik ditampilkan` : `${points.length} points shown`}
+          </span>
         )}
       </div>
     </div>

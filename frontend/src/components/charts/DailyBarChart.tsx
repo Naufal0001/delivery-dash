@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLanguage } from '../../i18n/LanguageContext'
 
 export type BarBucket = {
   date: string
@@ -16,17 +17,18 @@ export function DailyBarChart({
   buckets,
   unit,
   barColor = '#30390d',
-  emptyText = 'Belum ada agregasi harian.',
+  emptyText,
 }: {
   buckets: BarBucket[]
   unit: string
   barColor?: string
   emptyText?: string
 }) {
+  const { lang, t } = useLanguage()
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
 
   if (buckets.length === 0) {
-    return <p className="chart-message">{emptyText}</p>
+    return <p className="chart-message">{emptyText ?? t('Belum ada agregasi harian.', 'No daily aggregation yet.')}</p>
   }
 
   const maxVal = Math.max(10, ...buckets.map((b) => b.avg)) * 1.15
@@ -86,10 +88,10 @@ export function DailyBarChart({
       </svg>
 
       <div className="iot-chart-footer">
-        <span className="legend-note">Rata-rata per tanggal ({unit})</span>
+        <span className="legend-note">{t(`Rata-rata per tanggal (${unit})`, `Daily average (${unit})`)}</span>
         {active && (
           <span className="iot-chart-hover">
-            {active.date}: rata-rata <strong>{active.avg} {unit}</strong> ({active.count} data)
+            {active.date}: {t('rata-rata', 'avg')} <strong>{active.avg} {unit}</strong> ({active.count} {lang === 'id' ? 'data' : 'records'})
           </span>
         )}
       </div>

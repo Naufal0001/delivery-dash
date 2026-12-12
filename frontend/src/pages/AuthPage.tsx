@@ -1,139 +1,114 @@
-import { useEffect, useRef, useState } from 'react'
-import { Icon } from '../components/Icon'
-import { ApiError } from '../services/apiClient'
+import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../i18n/LanguageContext";
+import { Icon } from "../components/Icon";
+import { ApiError } from "../services/apiClient";
 import {
   claimRfidScanApi,
   fetchLatestRfidScanApi,
   loginManualApi,
-  loginRfidApi,
   saveAuthUser,
-} from '../services/authService'
-import type { AuthUser } from '../types'
+} from "../services/authService";
+import type { AuthUser } from "../types";
 
 export function AuthPage({
   onLogin,
-  notice = '',
+  notice = "",
 }: {
-  onLogin: (user: AuthUser) => void
-  notice?: string
+  onLogin: (user: AuthUser) => void;
+  notice?: string;
 }) {
-  const [method, setMethod] = useState<'password' | 'rfid'>('password')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [rfidUid, setRfidUid] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [scanStatus, setScanStatus] = useState('')
-  const rfidInputRef = useRef<HTMLInputElement>(null)
-  const lastScanTimeRef = useRef('')
-  const claimingRef = useRef(false)
-  const loadingRef = useRef(false)
-  const onLoginRef = useRef(onLogin)
-
-  // Otomatis fokus ke input RFID saat tab RFID dipilih agar alat reader langsung terbaca
-  useEffect(() => {
-    if (method === 'rfid') {
-      rfidInputRef.current?.focus()
-    }
-  }, [method])
+  const { t } = useLanguage();
+  const [method, setMethod] = useState<"password" | "rfid">("password");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [scanStatus, setScanStatus] = useState("");
+  const lastScanTimeRef = useRef("");
+  const claimingRef = useRef(false);
+  const loadingRef = useRef(false);
+  const onLoginRef = useRef(onLogin);
 
   useEffect(() => {
-    loadingRef.current = loading
-  }, [loading])
+    loadingRef.current = loading;
+  }, [loading]);
 
   useEffect(() => {
-    onLoginRef.current = onLogin
-  }, [onLogin])
+    onLoginRef.current = onLogin;
+  }, [onLogin]);
 
   // Polling scan RFID: tap kartu langsung login tanpa harus membuka tab RFID.
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false;
 
     const poll = async () => {
-      if (cancelled || claimingRef.current || loadingRef.current) return
+      if (cancelled || claimingRef.current || loadingRef.current) return;
 
-      let scan
+      let scan;
       try {
-        scan = await fetchLatestRfidScanApi(0)
+        scan = await fetchLatestRfidScanApi(0);
       } catch {
-        return
+        return;
       }
-      if (cancelled || !scan || scan.scannedAt === lastScanTimeRef.current) return
+      if (cancelled || !scan || scan.scannedAt === lastScanTimeRef.current)
+        return;
 
-      claimingRef.current = true
-      setScanStatus('Kartu terdeteksi, memverifikasi…')
+      claimingRef.current = true;
+      setScanStatus("Kartu terdeteksi, memverifikasi…");
       try {
-        const user = await claimRfidScanApi(scan.scanId)
-        lastScanTimeRef.current = scan.scannedAt
-        if (cancelled) return
-        saveAuthUser(user)
-        setScanStatus(`Selamat datang, ${user.name}!`)
-        onLoginRef.current(user)
+        const user = await claimRfidScanApi(scan.scanId);
+        lastScanTimeRef.current = scan.scannedAt;
+        if (cancelled) return;
+        saveAuthUser(user);
+        setScanStatus(`Selamat datang, ${user.name}!`);
+        onLoginRef.current(user);
       } catch (err) {
         if (err instanceof ApiError && [403, 404, 409, 410].includes(err.status)) {
-          lastScanTimeRef.current = scan.scannedAt
+          lastScanTimeRef.current = scan.scannedAt;
           if (!cancelled) {
             setScanStatus(
               err.status === 403
-                ? 'Akun pengguna tidak aktif. Hubungi admin.'
+                ? "Akun pengguna tidak aktif. Hubungi admin."
                 : err.status === 404
-                  ? 'Kartu belum terdaftar. Hubungi admin untuk mendaftarkan kartu.'
-                  : 'Scan sudah dipakai atau kedaluwarsa. Tempelkan kartu lagi.',
-            )
+                  ? "Kartu belum terdaftar. Hubungi admin untuk mendaftarkan kartu."
+                  : "Scan sudah dipakai atau kedaluwarsa. Tempelkan kartu lagi.",
+            );
           }
         }
       } finally {
-        claimingRef.current = false
+        claimingRef.current = false;
       }
-    }
+    };
 
-    void poll()
-    const timer = window.setInterval(poll, 1000)
+    void poll();
+    const timer = window.setInterval(poll, 1000);
     return () => {
-      cancelled = true
-      window.clearInterval(timer)
-    }
-  }, [])
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const submitManualLogin = async () => {
-    setError('')
+    setError("");
     if (!email.trim() || !password) {
-      setError('Masukkan email dan password Anda.')
-      return
+      setError("Masukkan email dan password Anda.");
+      return;
     }
 
-    setLoading(true)
+    setLoading(true);
     try {
-      const user = await loginManualApi(email.trim(), password)
-      saveAuthUser(user)
-      onLogin(user)
+      const user = await loginManualApi(email.trim(), password);
+      saveAuthUser(user);
+      onLogin(user);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Terjadi kesalahan saat login.')
+      setError(
+        err instanceof Error ? err.message : "Terjadi kesalahan saat login.",
+      );
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
-
-  const submitRfidLogin = async () => {
-    setError('')
-    if (!rfidUid.trim()) {
-      setError('Tempelkan kartu RFID atau masukkan UID kartu.')
-      return
-    }
-
-    setLoading(true)
-    try {
-      const user = await loginRfidApi(rfidUid.trim())
-      saveAuthUser(user)
-      onLogin(user)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Autentikasi RFID gagal.')
-      setRfidUid('')
-    } finally {
-      setLoading(false)
-    }
-  }
+  };
 
   return (
     <div className="auth-shell">
@@ -144,26 +119,31 @@ export function AuthPage({
           </span>
           <div>
             <strong>DeliveryDash</strong>
-            <small>Bicycle activity monitor</small>
+            <small>{t("Pemantau aktivitas bersepeda", "Bicycle activity monitor")}</small>
           </div>
         </div>
         <div className="auth-brand-panel__copy">
-          <p className="section-kicker">Ride. Deliver. Progress.</p>
-          <h1>Your cycling activity, all in one place.</h1>
-          <p>Satu pintu akses untuk memantau aktivitas latihan pengguna maupun pengelolaan sistem.</p>
+          <p className="section-kicker">{t("Kayuh. Antar. Berkembang.", "Ride. Deliver. Progress.")}</p>
+          <h1>{t("Aktivitas bersepeda Anda, semua dalam satu tempat.", "Your cycling activity, all in one place.")}</h1>
+          <p>
+            {t(
+              "Satu pintu akses untuk memantau aktivitas latihan pengguna maupun pengelolaan sistem.",
+              "A single portal to monitor user workout activity and manage the system.",
+            )}
+          </p>
         </div>
         <div className="auth-brand-panel__status">
           <span className="status-dot" />
-          Connected to Backend API
+          {t("Terhubung ke API Backend", "Connected to Backend API")}
         </div>
       </section>
 
       <main className="auth-main">
         <section className="auth-card" aria-labelledby="auth-title">
           <div className="auth-card__heading">
-            <p className="section-kicker">Welcome back</p>
-            <h2 id="auth-title">Log in to DeliveryDash</h2>
-            <p>Masuk menggunakan akun User atau Admin Anda.</p>
+            <p className="section-kicker">{t("Selamat datang kembali", "Welcome back")}</p>
+            <h2 id="auth-title">{t("Masuk ke DeliveryDash", "Log in to DeliveryDash")}</h2>
+            <p>{t("Masuk menggunakan akun User atau Admin Anda.", "Sign in using your User or Admin account.")}</p>
           </div>
 
           {notice && (
@@ -172,30 +152,34 @@ export function AuthPage({
             </p>
           )}
 
-          <div className="auth-tabs" role="tablist" aria-label="Login method">
+          <div className="auth-tabs" role="tablist" aria-label={t("Metode masuk", "Login method")}>
             <button
-              aria-selected={method === 'password'}
-              className={method === 'password' ? 'auth-tab auth-tab--active' : 'auth-tab'}
+              aria-selected={method === "password"}
+              className={
+                method === "password" ? "auth-tab auth-tab--active" : "auth-tab"
+              }
               onClick={() => {
-                setMethod('password')
-                setError('')
+                setMethod("password");
+                setError("");
               }}
               role="tab"
               type="button"
             >
-              Email & Password
+              {t("Email & Kata Sandi", "Email & Password")}
             </button>
             <button
-              aria-selected={method === 'rfid'}
-              className={method === 'rfid' ? 'auth-tab auth-tab--active' : 'auth-tab'}
+              aria-selected={method === "rfid"}
+              className={
+                method === "rfid" ? "auth-tab auth-tab--active" : "auth-tab"
+              }
               onClick={() => {
-                setMethod('rfid')
-                setError('')
+                setMethod("rfid");
+                setError("");
               }}
               role="tab"
               type="button"
             >
-              RFID (Opsional)
+              RFID
             </button>
           </div>
 
@@ -205,9 +189,9 @@ export function AuthPage({
             </p>
           )}
 
-          {method === 'rfid' ? (
+          {method === "rfid" ? (
             <div className="auth-form">
-              <div className="rfid-state" style={{ minHeight: '210px' }}>
+              <div className="rfid-state" style={{ minHeight: "210px" }}>
                 <div className="rfid-illustration">
                   <span className="rfid-wave rfid-wave--one" />
                   <span className="rfid-wave rfid-wave--two" />
@@ -215,80 +199,47 @@ export function AuthPage({
                     <Icon name="rfid" size={36} />
                   </span>
                 </div>
-                <h3>Tempelkan Kartu RFID</h3>
-                <p>Dekatkan kartu ke RFID Reader atau ketik UID secara manual di bawah.</p>
+                <h3>{t("Tempelkan Kartu RFID", "Tap RFID Card")}</h3>
+                <p>{t("Dekatkan kartu ke RFID Reader", "Hold card near the RFID Reader")}</p>
               </div>
-
-              <label htmlFor="auth-rfid">UID Kartu RFID</label>
-              <input
-                id="auth-rfid"
-                onChange={(e) => {
-                  setRfidUid(e.target.value)
-                  setError('')
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !loading) submitRfidLogin()
-                }}
-                placeholder="Contoh: RFID-152024190"
-                ref={rfidInputRef}
-                type="text"
-                value={rfidUid}
-              />
-
-              {error && (
-                <p className="auth-message auth-message--error" role="alert">
-                  {error}
-                </p>
-              )}
-
-              <button
-                className="primary-button auth-submit"
-                disabled={loading}
-                onClick={submitRfidLogin}
-                type="button"
-              >
-                {loading ? <span className="button-spinner" /> : <Icon name="rfid" size={18} />}
-                <span>{loading ? 'Memverifikasi RFID…' : 'Masuk dengan RFID'}</span>
-                {!loading && <Icon name="chevron" size={17} />}
-              </button>
             </div>
           ) : (
             <div className="auth-form">
-              <label htmlFor="auth-email">Email address</label>
+              <label htmlFor="auth-email">{t("Alamat email", "Email address")}</label>
               <input
                 autoComplete="email"
                 id="auth-email"
                 onChange={(event) => {
-                  setEmail(event.target.value)
-                  setError('')
+                  setEmail(event.target.value);
+                  setError("");
                 }}
-                placeholder="nama@email.com"
+                placeholder={t("nama@email.com", "name@email.com")}
                 type="email"
                 value={email}
               />
 
-              <label htmlFor="auth-password">Password</label>
+              <label htmlFor="auth-password">{t("Kata sandi", "Password")}</label>
               <div className="password-field">
                 <input
                   autoComplete="current-password"
                   id="auth-password"
                   onChange={(event) => {
-                    setPassword(event.target.value)
-                    setError('')
+                    setPassword(event.target.value);
+                    setError("");
                   }}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !loading) submitManualLogin()
+                    if (event.key === "Enter" && !loading) submitManualLogin();
                   }}
-                  placeholder="Masukkan password"
-                  type={showPassword ? 'text' : 'password'}
+                  placeholder={t("Masukkan kata sandi", "Enter password")}
+                  type={showPassword ? "text" : "password"}
                   value={password}
                 />
                 <button
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? t("Sembunyikan kata sandi", "Hide password") : t("Tampilkan kata sandi", "Show password")}
                   onClick={() => setShowPassword((value) => !value)}
                   type="button"
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? t("Sembunyikan", "Hide") : t("Tampilkan", "Show")}
                 </button>
               </div>
 
@@ -304,8 +255,12 @@ export function AuthPage({
                 onClick={submitManualLogin}
                 type="button"
               >
-                {loading ? <span className="button-spinner" /> : <Icon name="profile" size={18} />}
-                <span>{loading ? 'Memproses…' : 'Log in'}</span>
+                {loading ? (
+                  <span className="button-spinner" />
+                ) : (
+                  <Icon name="profile" size={18} />
+                )}
+                <span>{loading ? t("Memproses…", "Processing…") : t("Masuk", "Log in")}</span>
                 {!loading && <Icon name="chevron" size={17} />}
               </button>
             </div>
@@ -313,5 +268,5 @@ export function AuthPage({
         </section>
       </main>
     </div>
-  )
+  );
 }

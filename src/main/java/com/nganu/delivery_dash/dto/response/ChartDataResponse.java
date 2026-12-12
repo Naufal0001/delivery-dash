@@ -20,4 +20,7 @@ public class ChartDataResponse {
 
     // Array untuk sumbu Y2 (Grafik Garis Kecepatan Kayuhan)
     private List<Double> rpmData;
+
+    // Array untuk grafik berat beban (kg) pada sesi yang sama
+    private List<Double> weightData;
 }

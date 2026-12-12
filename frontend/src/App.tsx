@@ -1,244 +1,354 @@
-import { useCallback, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Sidebar } from './components/Sidebar'
-import { TopBar } from './components/TopBar'
-import { ActivityHistoryPage } from './pages/ActivityHistoryPage'
-import { AdminDashboardPage } from './pages/AdminDashboardPage'
-import { AuthPage } from './pages/AuthPage'
-import { CalorieCalculatorPage } from './pages/CalorieCalculatorPage'
-import { ControlPage } from './pages/ControlPage'
-import { ControlRoomPage } from './pages/ControlRoomPage'
-import { DashboardPage } from './pages/DashboardPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { ReportPage } from './pages/ReportPage'
-import { SensorMonitorPage } from './pages/SensorMonitorPage'
-import { ApiError, UNAUTHORIZED_EVENT } from './services/apiClient'
-import { clearAuthUser, getSavedAuthUser, saveAuthUser } from './services/authService'
-import { fetchIotOverviewApi } from './services/iotService'
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LanguageProvider, useLanguage, type Language } from "./i18n/LanguageContext";
+import { ThemeProvider } from "./theme/ThemeContext";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import { Sidebar } from "./components/Sidebar";
+import { TopBar } from "./components/TopBar";
+import { ActivityHistoryPage } from "./pages/ActivityHistoryPage";
+import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { AuthPage } from "./pages/AuthPage";
+import { CalorieCalculatorPage } from "./pages/CalorieCalculatorPage";
+import { ControlPage } from "./pages/ControlPage";
+import { ControlRoomPage } from "./pages/ControlRoomPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { ReportPage } from "./pages/ReportPage";
+import { SensorMonitorPage } from "./pages/SensorMonitorPage";
+import { ApiError, UNAUTHORIZED_EVENT } from "./services/apiClient";
+import {
+  clearAuthUser,
+  getSavedAuthUser,
+  saveAuthUser,
+} from "./services/authService";
+import { fetchIotOverviewApi } from "./services/iotService";
 import {
   fetchActiveSessionApi,
   fetchHistoryApi,
   startWorkoutSessionApi,
   stopWorkoutSessionApi,
-} from './services/sessionService'
-import { loadPhoto, savePhoto } from './services/storageService'
-import { fetchProfileApi, updateProfileApi } from './services/userService'
-import type { AuthUser, ServerProfile, SessionSummary, UserProfile } from './types'
+} from "./services/sessionService";
+import { loadPhoto, savePhoto } from "./services/storageService";
+import { fetchProfileApi, updateProfileApi } from "./services/userService";
+import type {
+  AuthUser,
+  ServerProfile,
+  SessionSummary,
+  UserProfile,
+} from "./types";
 
-type ActiveSession = { id: number; startedAt: number }
+type ActiveSession = { id: number; startedAt: number };
 
-const ACTIVE_CHECK_INTERVAL_MS = 15000
+const ACTIVE_CHECK_INTERVAL_MS = 4000;
 
 function emptyProfile(user: AuthUser | null): UserProfile {
   return {
-    name: user?.name ?? '',
-    email: user?.email ?? '',
-    accountType: user?.role ?? 'USER',
-    photo: user ? loadPhoto(user.email) : '',
-    birthDate: user?.birthDate ?? '',
-    gender: user?.gender ?? '',
-    weight: user?.weightKg ? String(user.weightKg) : '',
-    height: user?.heightCm ? String(user.heightCm) : '',
-  }
+    name: user?.name ?? "",
+    email: user?.email ?? "",
+    accountType: user?.role ?? "USER",
+    photo: user ? loadPhoto(user.email) : "",
+    birthDate: user?.birthDate ?? "",
+    gender: user?.gender ?? "",
+    weight: user?.weightKg ? String(user.weightKg) : "",
+    height: user?.heightCm ? String(user.heightCm) : "",
+  };
 }
 
 function profileFromServer(p: ServerProfile, photo: string): UserProfile {
   return {
     name: p.name,
     email: p.email,
-    accountType: 'USER',
+    accountType: "USER",
     photo,
-    birthDate: p.birthDate ?? '',
-    gender: p.gender ?? '',
-    weight: p.weightKg ? String(p.weightKg) : '',
-    height: p.heightCm ? String(p.heightCm) : '',
-  }
+    birthDate: p.birthDate ?? "",
+    gender: p.gender ?? "",
+    weight: p.weightKg ? String(p.weightKg) : "",
+    height: p.heightCm ? String(p.heightCm) : "",
+  };
 }
 
-function toActive(session: { sessionId: number; startTime: string }): ActiveSession {
-  const startedAt = new Date(session.startTime).getTime()
-  return { id: session.sessionId, startedAt: Number.isNaN(startedAt) ? Date.now() : startedAt }
+function toActive(session: {
+  sessionId: number;
+  startTime: string;
+}): ActiveSession {
+  const startedAt = new Date(session.startTime).getTime();
+  return {
+    id: session.sessionId,
+    startedAt: Number.isNaN(startedAt) ? Date.now() : startedAt,
+  };
 }
 
-function resolvePageHeading(pathname: string, isAdmin: boolean): { title: string; eyebrow: string } {
+function resolvePageTitle(pathname: string, isAdmin: boolean, lang: Language): string {
+  const id = lang === "id";
   switch (pathname) {
-    case '/dashboard':
+    case "/dashboard":
+      return isAdmin ? (id ? "Ruang Kontrol IoT" : "IoT Control Room") : "Dashboard";
+    case "/sensor/bpm":
+      return id ? "Monitoring Sensor BPM" : "BPM Sensor Monitoring";
+    case "/sensor/rpm":
+      return id ? "Monitoring Sensor RPM" : "RPM Sensor Monitoring";
+    case "/sensor/weight":
+      return id ? "Monitoring Sensor Berat" : "Weight Sensor Monitoring";
+    case "/control":
+      return id ? "Kontrol Buzzer" : "Buzzer Control";
+    case "/report":
       return isAdmin
-        ? { title: 'IoT Control Room', eyebrow: 'Main Dashboard' }
-        : { title: 'Dashboard', eyebrow: 'Bicycle activity' }
-    case '/sensor/bpm':
-      return { title: 'Monitoring Sensor BPM', eyebrow: 'Sub-Dashboard Sensor' }
-    case '/sensor/rpm':
-      return { title: 'Monitoring Sensor RPM', eyebrow: 'Sub-Dashboard Sensor' }
-    case '/sensor/weight':
-      return { title: 'Monitoring Sensor Weight', eyebrow: 'Sub-Dashboard Sensor' }
-    case '/control':
-      return { title: 'Controlling Buzzer', eyebrow: 'Aktuator & Otomatisasi' }
-    case '/report':
-      return {
-        title: isAdmin ? 'Laporan & Pengolahan Data' : 'Laporan Data Pribadi',
-        eyebrow: 'Export, Import & PDF',
-      }
-    case '/admin':
-      return { title: 'Admin Panel', eyebrow: 'Administrator Workspace' }
-    case '/history':
-      return { title: 'Activity History', eyebrow: 'Completed Workouts' }
-    case '/calculator':
-      return { title: 'Calorie Calculator', eyebrow: 'Fitness Estimator' }
-    case '/profile':
-      return { title: 'My Profile', eyebrow: 'Account Settings' }
+        ? id
+          ? "Laporan & Pengolahan Data"
+          : "Data Reports & Processing"
+        : id
+          ? "Laporan Data Pribadi"
+          : "Personal Data Report";
+    case "/admin":
+      return id ? "Panel Admin" : "Admin Panel";
+    case "/history":
+      return id ? "Riwayat Aktivitas" : "Activity History";
+    case "/calculator":
+      return id ? "Kalkulator Kalori" : "Calorie Calculator";
+    case "/profile":
+      return id ? "Profil Saya" : "My Profile";
     default:
-      return { title: 'IoT Control Room', eyebrow: 'DeliveryDash' }
+      return id ? "Ruang Kontrol IoT" : "IoT Control Room";
   }
 }
 
 function AppShell() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const [authUser, setAuthUser] = useState<AuthUser | null>(() => getSavedAuthUser())
-  const [sidebarExpanded, setSidebarExpanded] = useState(false)
-  const [profile, setProfile] = useState<UserProfile>(() => emptyProfile(getSavedAuthUser()))
-  const [sessions, setSessions] = useState<SessionSummary[]>([])
-  const [activeSession, setActiveSession] = useState<ActiveSession | null>(null)
-  const [workoutBusy, setWorkoutBusy] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [alertCount, setAlertCount] = useState(0)
-  const [mqttStatus, setMqttStatus] = useState<{ connected: boolean; enabled: boolean }>({
+  const { lang, t } = useLanguage();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [authUser, setAuthUser] = useState<AuthUser | null>(() =>
+    getSavedAuthUser(),
+  );
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [profile, setProfile] = useState<UserProfile>(() =>
+    emptyProfile(getSavedAuthUser()),
+  );
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [activeSession, setActiveSession] = useState<ActiveSession | null>(
+    null,
+  );
+  const [workoutBusy, setWorkoutBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [alertCount, setAlertCount] = useState(0);
+  const [mqttStatus, setMqttStatus] = useState<{
+    connected: boolean;
+    enabled: boolean;
+  }>({
     connected: false,
     enabled: true,
-  })
+  });
+  const activeSessionRef = useRef<ActiveSession | null>(null);
+
+  useEffect(() => {
+    activeSessionRef.current = activeSession;
+  }, [activeSession]);
 
   const handleLogout = useCallback(() => {
-    clearAuthUser()
-    setAuthUser(null)
-    setProfile(emptyProfile(null))
-    setSidebarExpanded(false)
-    setActiveSession(null)
-    setSessions([])
-    setAlertCount(0)
-  }, [])
+    clearAuthUser();
+    setAuthUser(null);
+    setProfile(emptyProfile(null));
+    setSidebarExpanded(false);
+    setActiveSession(null);
+    activeSessionRef.current = null;
+    setSessions([]);
+    setAlertCount(0);
+  }, []);
 
   useEffect(() => {
     const onUnauthorized = () => {
-      handleLogout()
-      setNotice('Sesi login berakhir. Silakan login kembali.')
-    }
-    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
-    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
-  }, [handleLogout])
+      handleLogout();
+      setNotice("Sesi login berakhir. Silakan login kembali.");
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, [handleLogout]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSidebarExpanded(false)
-    }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [])
+      if (event.key === "Escape") setSidebarExpanded(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, []);
 
   const loadUserData = useCallback(async (user: AuthUser) => {
-    if (user.role !== 'USER') return
+    if (user.role !== "USER") return;
     const [profileRes, historyRes, activeRes] = await Promise.allSettled([
       fetchProfileApi(),
       fetchHistoryApi(),
       fetchActiveSessionApi(),
-    ])
-    if (profileRes.status === 'fulfilled') {
-      setProfile(profileFromServer(profileRes.value, loadPhoto(user.email)))
+    ]);
+    if (profileRes.status === "fulfilled") {
+      setProfile(profileFromServer(profileRes.value, loadPhoto(user.email)));
     }
-    if (historyRes.status === 'fulfilled') setSessions(historyRes.value)
-    if (activeRes.status === 'fulfilled') {
-      const s = activeRes.value.session
-      setActiveSession(s ? toActive(s) : null)
+    if (historyRes.status === "fulfilled") setSessions(historyRes.value);
+    if (activeRes.status === "fulfilled") {
+      const s = activeRes.value.session;
+      const next = s ? toActive(s) : null;
+      setActiveSession(next);
+      activeSessionRef.current = next;
     }
-    const failed = [profileRes, historyRes, activeRes].find((r) => r.status === 'rejected')
-    if (failed && failed.status === 'rejected' && !(failed.reason instanceof ApiError && failed.reason.status === 401)) {
-      setNotice(failed.reason instanceof Error ? failed.reason.message : 'Gagal memuat data dari server')
+    const failed = [profileRes, historyRes, activeRes].find(
+      (r) => r.status === "rejected",
+    );
+    if (
+      failed &&
+      failed.status === "rejected" &&
+      !(failed.reason instanceof ApiError && failed.reason.status === 401)
+    ) {
+      setNotice(
+        failed.reason instanceof Error
+          ? failed.reason.message
+          : "Gagal memuat data dari server",
+      );
     }
-  }, [])
+  }, []);
 
   useEffect(() => {
-    if (!authUser) return
-    void loadUserData(authUser)
+    if (!authUser) return;
+    void loadUserData(authUser);
     fetchIotOverviewApi()
       .then((ov) => {
-        setAlertCount(ov.alerts.length)
-        setMqttStatus({ connected: ov.mqtt.mqttConnected, enabled: ov.mqtt.enabled })
+        setAlertCount(ov.alerts.length);
+        setMqttStatus({
+          connected: ov.mqtt.mqttConnected,
+          enabled: ov.mqtt.enabled,
+        });
       })
-      .catch(() => {})
-  }, [authUser, loadUserData])
+      .catch(() => {});
+  }, [authUser, loadUserData]);
 
+  // Pantau sesi aktif terus-menerus, termasuk saat belum ada sesi.
+  // Ini yang membuat dashboard otomatis menyala ketika game Unity/RFID memulai sesi.
   useEffect(() => {
-    if (!authUser || !activeSession) return
-    const timer = window.setInterval(async () => {
+    if (!authUser || authUser.role !== "USER") return;
+    let cancelled = false;
+
+    const checkActiveSession = async () => {
       try {
-        const res = await fetchActiveSessionApi()
-        if (!res.session || res.session.sessionId !== activeSession.id) {
-          setNotice('Sesi Anda telah diakhiri dari perangkat lain.')
-          void loadUserData(authUser)
+        const res = await fetchActiveSessionApi();
+        if (cancelled) return;
+        const next = res.session ? toActive(res.session) : null;
+        const current = activeSessionRef.current;
+
+        if (next && (!current || current.id !== next.id)) {
+          setActiveSession(next);
+          activeSessionRef.current = next;
+          if (!current) {
+            setNotice(
+              `Sesi #${next.id} terdeteksi. Dashboard otomatis berjalan.`,
+            );
+            navigate("/dashboard");
+          }
+          return;
+        }
+
+        if (!next && current) {
+          setActiveSession(null);
+          activeSessionRef.current = null;
+          setNotice(
+            "Sesi bersepeda telah berakhir. Ringkasan sesi diperbarui.",
+          );
+          void loadUserData(authUser);
         }
       } catch {
-        // abaikan gangguan jaringan sesaat
+        // abaikan gangguan jaringan sesaat; polling berikutnya akan mencoba lagi
       }
-    }, ACTIVE_CHECK_INTERVAL_MS)
-    return () => window.clearInterval(timer)
-  }, [authUser, activeSession, loadUserData])
+    };
+
+    void checkActiveSession();
+    const timer = window.setInterval(
+      checkActiveSession,
+      ACTIVE_CHECK_INTERVAL_MS,
+    );
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [authUser, loadUserData, navigate]);
 
   const handleLogin = (user: AuthUser) => {
-    setNotice('')
-    setAuthUser(user)
-    setProfile(emptyProfile(user))
-    setSessions([])
-    setActiveSession(null)
-    navigate('/dashboard', { replace: true })
-  }
+    setNotice("");
+    setAuthUser(user);
+    setProfile(emptyProfile(user));
+    setSessions([]);
+    setActiveSession(null);
+    activeSessionRef.current = null;
+    navigate("/dashboard", { replace: true });
+  };
 
   const saveProfile = async (next: UserProfile): Promise<void> => {
-    if (!authUser) return
+    if (!authUser) return;
     const saved = await updateProfileApi({
       name: next.name.trim(),
       birthDate: next.birthDate || null,
       gender: next.gender || null,
       weightKg: Number(next.weight),
       heightCm: Number(next.height),
-    })
-    savePhoto(authUser.email, next.photo)
-    setProfile(profileFromServer(saved, next.photo))
-    const updatedUser = { ...authUser, name: saved.name, weightKg: saved.weightKg, heightCm: saved.heightCm }
-    saveAuthUser(updatedUser)
-  }
+    });
+    savePhoto(authUser.email, next.photo);
+    setProfile(profileFromServer(saved, next.photo));
+    const updatedUser = {
+      ...authUser,
+      name: saved.name,
+      weightKg: saved.weightKg,
+      heightCm: saved.heightCm,
+    };
+    saveAuthUser(updatedUser);
+  };
 
   const toggleWorkout = async () => {
-    if (!authUser || workoutBusy) return
-    setWorkoutBusy(true)
-    setNotice('')
+    if (!authUser || workoutBusy) return;
+    setWorkoutBusy(true);
+    setNotice("");
     try {
       if (activeSession) {
-        const finished = await stopWorkoutSessionApi(activeSession.id)
-        setSessions((current) => [finished, ...current.filter((s) => s.sessionId !== finished.sessionId)])
-        setActiveSession(null)
+        const finished = await stopWorkoutSessionApi(activeSession.id);
+        setSessions((current) => [
+          finished,
+          ...current.filter((s) => s.sessionId !== finished.sessionId),
+        ]);
+        setActiveSession(null);
+        activeSessionRef.current = null;
       } else {
-        const res = await startWorkoutSessionApi()
-        setActiveSession(toActive(res))
-        if (res.resumed) setNotice('Melanjutkan sesi yang masih berjalan.')
+        const res = await startWorkoutSessionApi();
+        const next = toActive(res);
+        setActiveSession(next);
+        activeSessionRef.current = next;
+        if (res.resumed) setNotice("Melanjutkan sesi yang masih berjalan.");
       }
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Gagal terhubung ke server backend')
-      if (err instanceof ApiError && err.status === 409 && activeSession) void loadUserData(authUser)
+      setNotice(
+        err instanceof Error
+          ? err.message
+          : "Gagal terhubung ke server backend",
+      );
+      if (err instanceof ApiError && err.status === 409 && activeSession)
+        void loadUserData(authUser);
     } finally {
-      setWorkoutBusy(false)
+      setWorkoutBusy(false);
     }
-  }
+  };
 
-  const handleMqttChange = useCallback((connected: boolean, enabled: boolean) => {
-    setMqttStatus({ connected, enabled })
-  }, [])
+  const handleMqttChange = useCallback(
+    (connected: boolean, enabled: boolean) => {
+      setMqttStatus({ connected, enabled });
+    },
+    [],
+  );
 
   if (!authUser) {
-    return <AuthPage notice={notice} onLogin={handleLogin} />
+    return <AuthPage notice={notice} onLogin={handleLogin} />;
   }
 
-  const isAdmin = authUser.role === 'ADMIN'
-  const heading = resolvePageHeading(location.pathname, isAdmin)
+  const isAdmin = authUser.role === "ADMIN";
+  const pageTitle = resolvePageTitle(location.pathname, isAdmin, lang);
 
   return (
     <div className="app-shell">
@@ -253,21 +363,22 @@ function AppShell() {
         <TopBar
           alertCount={alertCount}
           displayName={profile.name || authUser.name}
-          eyebrow={heading.eyebrow}
-          mqttConnected={mqttStatus.connected}
-          mqttEnabled={mqttStatus.enabled}
           onLogout={handleLogout}
           onMenu={() => setSidebarExpanded(true)}
-          onProfile={!isAdmin ? () => navigate('/profile') : undefined}
+          onProfile={!isAdmin ? () => navigate("/profile") : undefined}
           profilePhoto={profile.photo}
           role={authUser.role}
-          title={heading.title}
+          title={pageTitle}
         />
         <main>
           {notice && (
             <div className="app-notice" role="status">
               <span>{notice}</span>
-              <button aria-label="Tutup pesan" onClick={() => setNotice('')} type="button">
+              <button
+                aria-label="Tutup pesan"
+                onClick={() => setNotice("")}
+                type="button"
+              >
                 ×
               </button>
             </div>
@@ -298,18 +409,42 @@ function AppShell() {
               }
               path="/dashboard"
             />
-            <Route element={<SensorMonitorPage role={authUser.role} sensorType="bpm" />} path="/sensor/bpm" />
-            <Route element={<SensorMonitorPage role={authUser.role} sensorType="rpm" />} path="/sensor/rpm" />
-            <Route element={<SensorMonitorPage role={authUser.role} sensorType="weight" />} path="/sensor/weight" />
             <Route
-              element={isAdmin ? <ControlPage /> : <Navigate replace to="/dashboard" />}
+              element={
+                <SensorMonitorPage role={authUser.role} sensorType="bpm" />
+              }
+              path="/sensor/bpm"
+            />
+            <Route
+              element={
+                <SensorMonitorPage role={authUser.role} sensorType="rpm" />
+              }
+              path="/sensor/rpm"
+            />
+            <Route
+              element={
+                <SensorMonitorPage role={authUser.role} sensorType="weight" />
+              }
+              path="/sensor/weight"
+            />
+            <Route
+              element={
+                isAdmin ? <ControlPage /> : <Navigate replace to="/dashboard" />
+              }
               path="/control"
             />
-            <Route element={<ReportPage role={authUser.role} />} path="/report" />
+            <Route
+              element={<ReportPage role={authUser.role} />}
+              path="/report"
+            />
             <Route
               element={
                 isAdmin ? (
-                  <AdminDashboardPage admin={authUser} embedded onLogout={handleLogout} />
+                  <AdminDashboardPage
+                    admin={authUser}
+                    embedded
+                    onLogout={handleLogout}
+                  />
                 ) : (
                   <Navigate replace to="/dashboard" />
                 )
@@ -319,18 +454,24 @@ function AppShell() {
             <Route
               element={
                 !isAdmin ? (
-                  <ActivityHistoryPage onRefresh={() => loadUserData(authUser)} sessions={sessions} />
+                  <ActivityHistoryPage
+                    onRefresh={() => loadUserData(authUser)}
+                    sessions={sessions}
+                  />
                 ) : (
                   <Navigate replace to="/admin" />
                 )
               }
               path="/history"
             />
-            <Route element={<CalorieCalculatorPage profile={profile} />} path="/calculator" />
+            <Route
+              element={<CalorieCalculatorPage profile={profile} />}
+              path="/calculator"
+            />
             <Route
               element={
                 !isAdmin ? (
-                  <ProfilePage onSave={saveProfile} profile={profile} />
+                  <ProfilePage onLogout={handleLogout} onSave={saveProfile} profile={profile} />
                 ) : (
                   <Navigate replace to="/dashboard" />
                 )
@@ -343,13 +484,17 @@ function AppShell() {
         </main>
       </div>
     </div>
-  )
+  );
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AppShell />
-    </BrowserRouter>
-  )
+    <ThemeProvider>
+      <LanguageProvider>
+        <BrowserRouter>
+          <AppShell />
+        </BrowserRouter>
+      </LanguageProvider>
+    </ThemeProvider>
+  );
 }

@@ -1,6 +1,7 @@
 package com.nganu.delivery_dash.controller;
 
 import com.nganu.delivery_dash.dto.request.AssignRfidRequest;
+import com.nganu.delivery_dash.dto.request.CreateUserRequest;
 import com.nganu.delivery_dash.dto.response.RfidScanWithUidResponse;
 import com.nganu.delivery_dash.dto.response.SessionSummaryResponse;
 import com.nganu.delivery_dash.dto.response.UserProfileResponse;
@@ -12,6 +13,7 @@ import com.nganu.delivery_dash.repository.SessionRepository;
 import com.nganu.delivery_dash.repository.SystemLogRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
 import com.nganu.delivery_dash.security.AuthPrincipal;
+import com.nganu.delivery_dash.security.PasswordService;
 import com.nganu.delivery_dash.service.RfidScanService;
 import com.nganu.delivery_dash.service.SessionService;
 import com.nganu.delivery_dash.service.SystemLogService;
@@ -35,6 +37,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Endpoint dashboard admin. Seluruh /api/admin/** hanya untuk token role ADMIN (AuthInterceptor). */
@@ -51,6 +54,7 @@ public class AdminController {
     private final MqttTestListener mqttListener;
     private final RfidScanService rfidScanService;
     private final SystemLogService systemLogService;
+    private final PasswordService passwordService;
 
     @GetMapping("/overview")
     public Map<String, Object> overview() {
@@ -68,6 +72,31 @@ public class AdminController {
     @GetMapping("/users")
     public List<UserProfileResponse> users() {
         return userRepository.findAll(Sort.by("name")).stream().map(UserProfileResponse::from).toList();
+    }
+
+    /** Tambah akun user baru dari panel admin. */
+    @PostMapping("/users")
+    @Transactional
+    public ResponseEntity<UserProfileResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
+        String name = request.getName().trim();
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (name.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nama tidak boleh kosong");
+        }
+        if (userRepository.findByEmail(email).isPresent() || adminRepository.findByEmail(email).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email sudah terdaftar");
+        }
+
+        User user = User.builder()
+                .name(name)
+                .email(email)
+                .password(passwordService.hash(request.getPassword()))
+                .isActive(true)
+                .build();
+
+        User saved = userRepository.save(user);
+        systemLogService.record("ADMIN_USER_CREATE", "Admin menambahkan user baru: " + saved.getName() + " (" + saved.getEmail() + ")");
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserProfileResponse.from(saved));
     }
 
     /** Aktif/nonaktifkan akun user. Body: {"isActive": true|false} */

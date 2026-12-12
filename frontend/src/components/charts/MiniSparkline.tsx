@@ -1,3 +1,4 @@
+import { useLanguage } from '../../i18n/LanguageContext'
 import type { SparklinePoint } from '../../types'
 
 export function MiniSparkline({
@@ -9,11 +10,12 @@ export function MiniSparkline({
   color?: string
   height?: number
 }) {
+  const { t } = useLanguage()
   const width = 220
   if (points.length === 0) {
     return (
       <div className="sparkline-empty" style={{ height }}>
-        <span>Belum ada data</span>
+        <span>{t('Belum ada data', 'No data yet')}</span>
       </div>
     )
   }

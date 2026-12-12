@@ -205,11 +205,17 @@ public class SessionService {
         Double avgBpm = st == null || st.getAvgBpm() == null ? null : round1(st.getAvgBpm());
         Double avgRpm = st == null || st.getAvgRpm() == null ? null : round1(st.getAvgRpm());
 
+        double calories = calorieService.estimate(session.getUser(), session.getWeightKg(), avgBpm, avgRpm, durationSec);
+
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("sessionId", sessionId);
         response.put("status", session.getStatus());
         response.put("totalPoints", sensorLogRepository.countBySession_SessionId(sessionId));
-        response.put("caloriesKcal", calorieService.estimate(session.getUser(), session.getWeightKg(), avgBpm, avgRpm, durationSec));
+        response.put("caloriesKcal", calories);
+        response.put("caloriesPerMinute", durationSec > 0 ? round1(calories / (durationSec / 60.0)) : 0.0);
+        response.put("elapsedSec", durationSec);
+        response.put("avgBpm", avgBpm);
+        response.put("avgRpm", avgRpm);
         sensorLogRepository.findFirstBySession_SessionIdOrderByRecordedAtDescLogIdDesc(sessionId)
                 .ifPresentOrElse(latest -> {
                     response.put("bpm", latest.getBpm());
