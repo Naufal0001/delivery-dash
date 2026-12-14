@@ -288,6 +288,12 @@ class AuthService {
     };
   }
 
+  // Penyimpanan aman generik (dipakai mis. untuk foto profil).
+  static Future<String?> readSecureValue(String key) => _readStorage(key);
+  static Future<void> writeSecureValue(String key, String value) =>
+      _writeStorage(key, value);
+  static Future<void> deleteSecureValue(String key) => _deleteStorage(key);
+
   // Logout dan hapus data autentikasi.
   static Future<void> logout() async {
     await _deleteStorage(_authStorageKey);

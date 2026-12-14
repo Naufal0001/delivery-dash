@@ -122,7 +122,7 @@ class _WheelScrollbarState extends State<WheelScrollbar> {
                               right: 0,
                               height: size,
                               child: CustomPaint(
-                                painter: _WheelPainter(
+                                painter: BikeWheelPainter(
                                   angle: v.angle,
                                   tire: palette.accent,
                                   fill: palette.surface,
@@ -145,8 +145,42 @@ class _WheelScrollbarState extends State<WheelScrollbar> {
   }
 }
 
-class _WheelPainter extends CustomPainter {
-  _WheelPainter({
+/// Roda sepeda yang bisa dipakai ulang (scrollbar, navbar).
+class BikeWheel extends StatelessWidget {
+  const BikeWheel({
+    super.key,
+    required this.size,
+    required this.angle,
+    required this.tire,
+    required this.fill,
+    required this.reflector,
+  });
+
+  final double size;
+  final double angle;
+  final Color tire;
+  final Color fill;
+  final Color reflector;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: BikeWheelPainter(
+          angle: angle,
+          tire: tire,
+          fill: fill,
+          reflector: reflector,
+        ),
+      ),
+    );
+  }
+}
+
+class BikeWheelPainter extends CustomPainter {
+  BikeWheelPainter({
     required this.angle,
     required this.tire,
     required this.fill,
@@ -217,6 +251,6 @@ class _WheelPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WheelPainter old) =>
+  bool shouldRepaint(covariant BikeWheelPainter old) =>
       old.angle != angle || old.tire != tire || old.fill != fill;
 }

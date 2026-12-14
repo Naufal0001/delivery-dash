@@ -8,11 +8,12 @@ import 'package:delivery_dash/pages/auth_page.dart';
 import 'package:delivery_dash/pages/calorie_calculator_page.dart';
 import 'package:delivery_dash/pages/dashboard_page.dart';
 import 'package:delivery_dash/pages/profile_page.dart';
-import 'package:delivery_dash/pages/profile_settings_page.dart';
 import 'package:delivery_dash/pages/sensor_monitor_page.dart';
 import 'package:delivery_dash/services/api_service.dart';
 import 'package:delivery_dash/services/auth_service.dart';
+import 'package:delivery_dash/services/profile_photo_service.dart';
 import 'package:delivery_dash/theme/app_theme.dart';
+import 'package:delivery_dash/widgets/wheel_nav_bar.dart';
 
 /// Main authenticated navigation shell hosting the bottom navigation tabs.
 class AppShell extends StatefulWidget {
@@ -25,8 +26,6 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  static const int _profileTabIndex = 4;
-
   int _selectedIndex = 0;
   bool _sessionActive = false;
   bool _togglingSession = false;
@@ -36,6 +35,12 @@ class _AppShellState extends State<AppShell> {
   String? _sessionStatusMessage;
   int _completedSessionsCount = 0;
   Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    ProfilePhotoService.instance.load(widget.user);
+  }
 
   @override
   void dispose() {
@@ -145,16 +150,26 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  void _openProfileSettings() {
+  void _openProfile() {
+    final strings = AppStrings.of(context);
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ProfileSettingsPage(user: widget.user),
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            title: Text(
+              strings.navProfile,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+          body: ProfilePage(user: widget.user, onLogout: _logout),
+        ),
       ),
     );
   }
 
   Future<void> _logout() async {
     _ticker?.cancel();
+    ProfilePhotoService.instance.clear();
     await AuthService.logout();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
@@ -185,10 +200,6 @@ class _AppShellState extends State<AppShell> {
         embedded: true,
         initialWeightKg: widget.user.weightKg,
       ),
-      ProfilePage(
-        user: widget.user,
-        onLogout: _logout,
-      ),
     ];
 
     return Scaffold(
@@ -212,81 +223,58 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
         actions: [
-          IconButton(
-            key: const Key('profile_button'),
-            tooltip: strings.profileTooltip,
-            visualDensity: VisualDensity.compact,
-            onPressed: () => setState(() => _selectedIndex = _profileTabIndex),
-            icon: Icon(
-              _selectedIndex == _profileTabIndex
-                  ? Icons.account_circle
-                  : Icons.account_circle_outlined,
-              size: 22,
-              color: palette.ink,
-            ),
-          ),
-          IconButton(
-            key: const Key('profile_settings_button'),
-            tooltip: strings.profileSettingsTooltip,
-            visualDensity: VisualDensity.compact,
-            onPressed: _openProfileSettings,
-            icon: Icon(
-              Icons.settings_outlined,
-              size: 22,
-              color: palette.ink,
-            ),
-          ),
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.circle,
-                  color: isPreview ? amber : const Color(0xFF16A34A),
-                  size: 8,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  isPreview ? strings.preview : strings.connected,
-                  style: TextStyle(fontSize: 11, color: palette.muted),
-                ),
-              ],
+            padding: const EdgeInsets.only(right: 10),
+            child: IconButton(
+              key: const Key('profile_button'),
+              tooltip: strings.profileTooltip,
+              visualDensity: VisualDensity.compact,
+              onPressed: _openProfile,
+              icon: ListenableBuilder(
+                listenable: ProfilePhotoService.instance,
+                builder: (context, _) {
+                  final bytes = ProfilePhotoService.instance.bytes;
+                  if (bytes == null) {
+                    return Icon(
+                      Icons.account_circle_outlined,
+                      size: 26,
+                      color: palette.ink,
+                    );
+                  }
+                  return CircleAvatar(
+                    radius: 14,
+                    backgroundImage: MemoryImage(bytes),
+                  );
+                },
+              ),
             ),
           ),
         ],
       ),
       body: IndexedStack(index: _selectedIndex, children: pages),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: WheelNavBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        backgroundColor: palette.surface,
-        indicatorColor: lime,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.grid_view_outlined),
-            selectedIcon: const Icon(Icons.grid_view_rounded, color: olive),
+        onSelected: (index) => setState(() => _selectedIndex = index),
+        items: [
+          WheelNavItem(
+            icon: Icons.grid_view_outlined,
+            selectedIcon: Icons.grid_view_rounded,
             label: strings.navHome,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.history),
-            selectedIcon: const Icon(Icons.history, color: olive),
+          WheelNavItem(
+            icon: Icons.history,
+            selectedIcon: Icons.history,
             label: strings.navActivity,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.monitor_heart_outlined),
-            selectedIcon: const Icon(Icons.monitor_heart, color: olive),
+          WheelNavItem(
+            icon: Icons.monitor_heart_outlined,
+            selectedIcon: Icons.monitor_heart,
             label: strings.navSensors,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.calculate_outlined),
-            selectedIcon: const Icon(Icons.calculate, color: olive),
+          WheelNavItem(
+            icon: Icons.calculate_outlined,
+            selectedIcon: Icons.calculate,
             label: strings.navCalculator,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person, color: olive),
-            label: strings.navProfile,
           ),
         ],
       ),
