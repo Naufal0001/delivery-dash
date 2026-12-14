@@ -31,6 +31,28 @@ class AppStrings {
   String get toggleThemeTooltip =>
       tr('Ganti tema (Terang/Gelap)', 'Switch theme (Light/Dark)');
 
+  String get profileTooltip => tr('Profil', 'Profile');
+  String get profileSettingsTooltip =>
+      tr('Pengaturan profil', 'Profile settings');
+
+  // Login (NFC)
+  String get nfcReadyTitle => tr('Tempelkan kartu untuk masuk', 'Tap your card to log in');
+  String get nfcReadyBody => tr(
+    'Tempelkan kartu RFID ke bagian belakang HP — login otomatis.',
+    'Hold your RFID card to the back of your phone — it logs in automatically.',
+  );
+  String get nfcVerifying => tr('Memverifikasi kartu...', 'Verifying card...');
+  String get nfcDisabledBody => tr(
+    'NFC di HP sedang mati. Aktifkan NFC di pengaturan untuk login dengan kartu.',
+    'NFC is turned off. Enable NFC in settings to log in with your card.',
+  );
+  String get nfcUnsupportedBody => tr(
+    'HP ini tidak mendukung NFC. Gunakan email & password.',
+    'This phone has no NFC. Use email & password.',
+  );
+  String get nfcRecheck => tr('Cek ulang', 'Check again');
+  String get orUseEmail => tr('atau masuk dengan email', 'or log in with email');
+
   // Dashboard
   String get dashboardTitle => 'Dashboard';
   String get dashboardSubtitle => tr(

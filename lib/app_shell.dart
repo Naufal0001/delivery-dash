@@ -8,10 +8,10 @@ import 'package:delivery_dash/pages/auth_page.dart';
 import 'package:delivery_dash/pages/calorie_calculator_page.dart';
 import 'package:delivery_dash/pages/dashboard_page.dart';
 import 'package:delivery_dash/pages/profile_page.dart';
+import 'package:delivery_dash/pages/profile_settings_page.dart';
 import 'package:delivery_dash/pages/sensor_monitor_page.dart';
 import 'package:delivery_dash/services/api_service.dart';
 import 'package:delivery_dash/services/auth_service.dart';
-import 'package:delivery_dash/theme/app_settings.dart';
 import 'package:delivery_dash/theme/app_theme.dart';
 
 /// Main authenticated navigation shell hosting the bottom navigation tabs.
@@ -25,6 +25,8 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const int _profileTabIndex = 4;
+
   int _selectedIndex = 0;
   bool _sessionActive = false;
   bool _togglingSession = false;
@@ -143,6 +145,14 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  void _openProfileSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProfileSettingsPage(user: widget.user),
+      ),
+    );
+  }
+
   Future<void> _logout() async {
     _ticker?.cancel();
     await AuthService.logout();
@@ -157,10 +167,7 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final isPreview = widget.user.isPreview;
     final palette = AppPalette.of(context);
-    final settings = AppSettingsScope.maybeOf(context);
     final strings = AppStrings.of(context);
-    final isEn = settings?.isEnglish ?? false;
-    final isDark = settings?.isDark ?? palette.isDark;
 
     final pages = [
       DashboardPage(
@@ -205,38 +212,27 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
         actions: [
-          Tooltip(
-            message: strings.toggleLanguageTooltip,
-            child: InkWell(
-              key: const Key('language_toggle_button'),
-              onTap: settings?.toggleLanguage,
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: palette.bannerBg,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: palette.line),
-                ),
-                child: Text(
-                  isEn ? 'EN' : 'ID',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: palette.bannerFg,
-                  ),
-                ),
-              ),
+          IconButton(
+            key: const Key('profile_button'),
+            tooltip: strings.profileTooltip,
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() => _selectedIndex = _profileTabIndex),
+            icon: Icon(
+              _selectedIndex == _profileTabIndex
+                  ? Icons.account_circle
+                  : Icons.account_circle_outlined,
+              size: 22,
+              color: palette.ink,
             ),
           ),
           IconButton(
-            key: const Key('theme_toggle_button'),
-            tooltip: strings.toggleThemeTooltip,
+            key: const Key('profile_settings_button'),
+            tooltip: strings.profileSettingsTooltip,
             visualDensity: VisualDensity.compact,
-            onPressed: settings?.toggleTheme,
+            onPressed: _openProfileSettings,
             icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              size: 20,
+              Icons.settings_outlined,
+              size: 22,
               color: palette.ink,
             ),
           ),

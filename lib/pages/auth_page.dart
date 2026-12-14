@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:delivery_dash/app_shell.dart';
+import 'package:delivery_dash/l10n/app_strings.dart';
 import 'package:delivery_dash/models/auth_user.dart';
 import 'package:delivery_dash/services/auth_service.dart';
+import 'package:delivery_dash/services/nfc_card_service.dart';
 import 'package:delivery_dash/theme/app_theme.dart';
+import 'package:delivery_dash/widgets/brand_logo.dart';
 import 'package:delivery_dash/widgets/common_widgets.dart';
 import 'package:delivery_dash/widgets/server_config_sheet.dart';
 
@@ -14,27 +17,67 @@ class AuthPage extends StatefulWidget {
   State<AuthPage> createState() => _AuthPageState();
 }
 
-class _AuthPageState extends State<AuthPage> {
+class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _rfidController = TextEditingController();
   bool _showPassword = false;
   bool _isRegister = false;
   bool _isLoading = false;
-  String _method = 'password';
+  bool _navigated = false;
+  bool _cardLogin = false; // true saat login berasal dari tap kartu
+  NfcStatus _nfcStatus = NfcStatus.unsupported;
   String? _errorMessage;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _startNfc();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    NfcCardService.stopListening();
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
-    _rfidController.dispose();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Sesi NFC berhenti saat aplikasi ke background; nyalakan lagi.
+    if (state == AppLifecycleState.resumed) _startNfc();
+  }
+
+  /// Dengarkan kartu sepanjang halaman login terbuka: user cukup menempelkan
+  /// kartu ke HP, tanpa memilih mode RFID terlebih dahulu.
+  Future<void> _startNfc() async {
+    final status = await NfcCardService.startListening(_onCardTapped);
+    if (!mounted) {
+      await NfcCardService.stopListening();
+      return;
+    }
+    setState(() => _nfcStatus = status);
+  }
+
+  Future<void> _onCardTapped(String uid) async {
+    if (!mounted || _navigated || _isLoading || _isRegister) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _errorMessage = null;
+      _cardLogin = true;
+    });
+    await _runAuthCall(() => AuthService.loginRfid(rfidUid: uid));
+    if (mounted) setState(() => _cardLogin = false);
+  }
+
   void _navigateToShell(AuthUser user) {
+    if (_navigated) return;
+    _navigated = true;
+    NfcCardService.stopListening();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => AppShell(user: user)),
     );
@@ -43,16 +86,6 @@ class _AuthPageState extends State<AuthPage> {
   Future<void> _submitAuth() async {
     FocusScope.of(context).unfocus();
     setState(() => _errorMessage = null);
-
-    if (!_isRegister && _method == 'rfid') {
-      final uid = _rfidController.text.trim();
-      if (uid.isEmpty) {
-        setState(() => _errorMessage = 'Masukkan UID kartu RFID terlebih dahulu.');
-        return;
-      }
-      await _runAuthCall(() => AuthService.loginRfid(rfidUid: uid));
-      return;
-    }
 
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -131,19 +164,7 @@ class _AuthPageState extends State<AuthPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 62,
-                        height: 62,
-                        decoration: BoxDecoration(
-                          color: olive,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: const Icon(
-                          Icons.pedal_bike_rounded,
-                          color: lime,
-                          size: 34,
-                        ),
-                      ),
+                      const BrandLogo(size: 66),
                       IconButton(
                         tooltip: 'Pengaturan Server API',
                         onPressed: _isLoading
@@ -192,23 +213,31 @@ class _AuthPageState extends State<AuthPage> {
                         ),
                         const SizedBox(height: 18),
                         if (!_isRegister) ...[
-                          SegmentedButton<String>(
-                            segments: const [
-                              ButtonSegment(
-                                value: 'password',
-                                label: Text('Email & Password'),
-                              ),
-                              ButtonSegment(value: 'rfid', label: Text('RFID')),
-                            ],
-                            selected: {_method},
-                            onSelectionChanged: _isLoading
-                                ? null
-                                : (value) => setState(() {
-                                      _method = value.first;
-                                      _errorMessage = null;
-                                    }),
+                          _NfcTapHint(
+                            status: _nfcStatus,
+                            verifying: _isLoading && _cardLogin,
+                            onRecheck: _startNfc,
                           ),
-                          const SizedBox(height: 15),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(child: Divider(color: palette.line)),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                child: Text(
+                                  AppStrings.of(context).orUseEmail,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: palette.muted,
+                                  ),
+                                ),
+                              ),
+                              Expanded(child: Divider(color: palette.line)),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
                         ],
                         if (_errorMessage != null) ...[
                           Container(
@@ -242,7 +271,7 @@ class _AuthPageState extends State<AuthPage> {
                           ),
                           const SizedBox(height: 14),
                         ],
-                        if (_isRegister || _method == 'password') ...[
+                        ...[
                           if (_isRegister) ...[
                             const FieldLabel('Nama Lengkap'),
                             TextField(
@@ -294,27 +323,6 @@ class _AuthPageState extends State<AuthPage> {
                                       : 'Masuk ke aplikasi'),
                             onPressed: _isLoading ? null : _submitAuth,
                           ),
-                        ] else ...[
-                          const InfoBanner(
-                            text:
-                                'Masukkan UID kartu RFID atau tempelkan kartu ke reader untuk masuk ke akun Anda.',
-                          ),
-                          const SizedBox(height: 12),
-                          const FieldLabel('UID Kartu RFID'),
-                          TextField(
-                            controller: _rfidController,
-                            enabled: !_isLoading,
-                            decoration: const InputDecoration(
-                              hintText: 'Contoh: A1B2C3D4',
-                            ),
-                          ),
-                          const SizedBox(height: 15),
-                          PrimaryButton(
-                            label: _isLoading
-                                ? 'Memverifikasi RFID...'
-                                : 'Masuk dengan RFID',
-                            onPressed: _isLoading ? null : _submitAuth,
-                          ),
                         ],
                         const SizedBox(height: 10),
                         SizedBox(
@@ -343,7 +351,6 @@ class _AuthPageState extends State<AuthPage> {
                                 ? null
                                 : () => setState(() {
                                       _isRegister = !_isRegister;
-                                      _method = 'password';
                                       _errorMessage = null;
                                     }),
                             style: TextButton.styleFrom(
@@ -376,6 +383,154 @@ class _AuthPageState extends State<AuthPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// Petunjuk "tempel kartu" di halaman login (animasi berdenyut saat siap).
+class _NfcTapHint extends StatefulWidget {
+  const _NfcTapHint({
+    required this.status,
+    required this.verifying,
+    required this.onRecheck,
+  });
+
+  final NfcStatus status;
+  final bool verifying;
+  final VoidCallback onRecheck;
+
+  @override
+  State<_NfcTapHint> createState() => _NfcTapHintState();
+}
+
+class _NfcTapHintState extends State<_NfcTapHint>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _NfcTapHint old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final shouldPulse = widget.status == NfcStatus.available;
+    if (shouldPulse && !_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    } else if (!shouldPulse && _pulse.isAnimating) {
+      _pulse.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final s = AppStrings.of(context);
+
+    late final String title;
+    late final String body;
+    switch (widget.status) {
+      case NfcStatus.available:
+        title = widget.verifying ? s.nfcVerifying : s.nfcReadyTitle;
+        body = s.nfcReadyBody;
+      case NfcStatus.disabled:
+        title = 'NFC';
+        body = s.nfcDisabledBody;
+      case NfcStatus.unsupported:
+        title = 'NFC';
+        body = s.nfcUnsupportedBody;
+    }
+
+    final active = widget.status == NfcStatus.available;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.bannerBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: palette.line),
+      ),
+      child: Row(
+        children: [
+          ScaleTransition(
+            scale: Tween(begin: 0.9, end: 1.12).animate(
+              CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
+            ),
+            child: widget.verifying
+                ? SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: palette.accent,
+                    ),
+                  )
+                : Icon(
+                    Icons.contactless_rounded,
+                    size: 32,
+                    color: active ? palette.accent : palette.muted,
+                  ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: palette.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.4,
+                    color: palette.muted,
+                  ),
+                ),
+                if (widget.status == NfcStatus.disabled)
+                  TextButton(
+                    onPressed: widget.onRecheck,
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 28),
+                      foregroundColor: palette.accent,
+                    ),
+                    child: Text(
+                      s.nfcRecheck,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

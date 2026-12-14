@@ -4,7 +4,7 @@ import 'package:delivery_dash/models/auth_user.dart';
 import 'package:delivery_dash/pages/admin_dashboard_page.dart';
 import 'package:delivery_dash/pages/calorie_calculator_page.dart';
 import 'package:delivery_dash/pages/control_room_page.dart';
-import 'package:delivery_dash/pages/placeholder_page.dart';
+import 'package:delivery_dash/pages/profile_settings_page.dart';
 import 'package:delivery_dash/pages/report_page.dart';
 import 'package:delivery_dash/theme/app_theme.dart';
 import 'package:delivery_dash/widgets/common_widgets.dart';
@@ -129,21 +129,14 @@ class ProfilePage extends StatelessWidget {
               Divider(height: 1, color: palette.line),
               MenuRow(
                 icon: Icons.settings_outlined,
-                title: s.tr('Pengaturan akun', 'Account settings'),
+                title: s.tr('Pengaturan Profil', 'Profile Settings'),
+                subtitle: s.tr(
+                  'Bahasa, mode gelap/terang, dan akun',
+                  'Language, dark/light mode, and account',
+                ),
                 onTap: () => _pushPage(
                   context,
-                  PlaceholderPage(
-                    title: s.tr('Pengaturan akun', 'Account settings'),
-                    subtitle: s.tr(
-                      'Pengaturan akun DeliveryDash.',
-                      'DeliveryDash account settings.',
-                    ),
-                    details: [
-                      s.tr('Informasi profil', 'Profile information'),
-                      s.tr('Ubah password', 'Change password'),
-                      s.tr('Preferensi akun', 'Account preferences'),
-                    ],
-                  ),
+                  ProfileSettingsPage(user: user),
                 ),
               ),
             ],

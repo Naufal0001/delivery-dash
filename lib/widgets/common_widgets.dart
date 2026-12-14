@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:delivery_dash/theme/app_theme.dart';
+import 'package:delivery_dash/widgets/wheel_scrollbar.dart';
 
 /// Standard scrollable body container for DeliveryDash pages.
 class PageBody extends StatelessWidget {
@@ -11,16 +12,18 @@ class PageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 26),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final child in children) ...[
-              child,
-              const SizedBox(height: 13),
+      child: WheelScrollbar(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final child in children) ...[
+                child,
+                const SizedBox(height: 13),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
