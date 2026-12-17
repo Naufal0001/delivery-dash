@@ -65,7 +65,7 @@ class RfidFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rfidUid").value("A1B2C3D4"));
 
-        // Daftarkan kartu ke Siti (awalnya belum punya RFID).
+        // Ganti/daftarkan kartu ke Siti.
         mvc.perform(put("/api/admin/users/" + sitiId + "/rfid")
                         .header("Authorization", bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -92,6 +92,15 @@ class RfidFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasRfid").value(false))
                 .andExpect(jsonPath("$.rfidUid").doesNotExist());
+
+        // Kembalikan RFID bawaan Siti agar state konteks bersama tetap bersih.
+        mvc.perform(put("/api/admin/users/" + sitiId + "/rfid")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rfidUid\":\"RFID-USER-03\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rfidUid").value("RFID-USER-03"))
+                .andExpect(jsonPath("$.hasRfid").value(true));
     }
 
     @Test
@@ -116,6 +125,13 @@ class RfidFlowIntegrationTest {
                         .header("Authorization", bearer(admin)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasRfid").value(false));
+
+        mvc.perform(put("/api/admin/users/" + sitiId + "/rfid")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rfidUid\":\"RFID-USER-03\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rfidUid").value("RFID-USER-03"));
     }
 
     @Test

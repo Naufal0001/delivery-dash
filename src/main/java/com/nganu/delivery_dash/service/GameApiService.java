@@ -53,10 +53,6 @@ public class GameApiService {
                 return startSessionForUid(scan.uid(), "RFID-GAME");
         }
 
-        public AuthResponse startSessionForUid(String rawUid) {
-                return startSessionForUid(rawUid, "RFID");
-        }
-
         private AuthResponse startSessionForUid(String rawUid, String source) {
                 String uid = RfidScanService.normalize(rawUid);
                 if (uid == null) {

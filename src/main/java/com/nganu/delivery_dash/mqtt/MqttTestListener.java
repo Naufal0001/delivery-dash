@@ -39,7 +39,7 @@ public class MqttTestListener implements MqttCallbackExtended {
 
     @Value("${mqtt.enabled:true}")
     private boolean enabled;
-    @Value("${mqtt.broker:tcp://192.168.20.152:1883}")
+    @Value("${mqtt.broker:tcp://192.168.20.109:1883}")
     private String broker;
     @Value("${mqtt.topic.data:itenas/d11/deliverydash/telemetry}")
     private String topicData;
@@ -318,7 +318,10 @@ public class MqttTestListener implements MqttCallbackExtended {
         return null;
     }
 
-    /** Abaikan nilai placeholder saat tidak ada kartu ditempel (mis. rfid=0 pada payload CSV ESP32). */
+    /**
+     * Abaikan nilai placeholder saat tidak ada kartu ditempel (mis. rfid=0 pada
+     * payload CSV ESP32).
+     */
     private static boolean isEmptyRfidPlaceholder(String raw) {
         String upper = raw.trim().toUpperCase(Locale.ROOT);
         return upper.isEmpty()
@@ -372,10 +375,6 @@ public class MqttTestListener implements MqttCallbackExtended {
             log.error("[mqtt] publish control failed: {}", e.getMessage());
             return false;
         }
-    }
-
-    public boolean isMqttConnected() {
-        return enabled && client != null && client.isConnected();
     }
 
     public Map<String, Object> snapshot() {

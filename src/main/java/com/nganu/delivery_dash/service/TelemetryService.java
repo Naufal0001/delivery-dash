@@ -30,9 +30,7 @@ public class TelemetryService {
 
             // Version opsional: jika dikirim wajib 1, jika tidak dikirim dianggap 1
             if (m.containsKey("v") && m.get("v") != null) {
-                int v = intField(m, "v", 1, 1);
-                if (v != 1)
-                    return "invalid: version";
+                intField(m, "v", 1, 1);
             }
 
             int bpm = intField(m, "bpm", 0, 250);
@@ -77,7 +75,7 @@ public class TelemetryService {
                     .build());
 
             if (valid) {
-                controlService.evaluateTelemetry(savedLog.getBpm(), savedLog.getWeightKg(), activeSession.getUser());
+                controlService.evaluateTelemetry(savedLog.getBpm(), activeSession.getUser());
             }
 
             log.info("[telemetry] tersimpan ke DB -> logId={}, sessionId={}, bpm={}, rpm={}, weight={}",

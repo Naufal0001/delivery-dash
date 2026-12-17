@@ -1,7 +1,6 @@
 package com.nganu.delivery_dash.service;
 
 import com.nganu.delivery_dash.dto.request.ManualLoginRequest;
-import com.nganu.delivery_dash.dto.request.RfidAuthRequest;
 import com.nganu.delivery_dash.dto.response.LoginResponse;
 import com.nganu.delivery_dash.entity.Admin;
 import com.nganu.delivery_dash.entity.User;
@@ -57,28 +56,6 @@ public class AuthService {
         ensureActive(user.getIsActive(), "Akun pengguna tidak aktif");
         upgradeLegacyPassword(user, password);
         return buildUserLoginResponse(user, "Login berhasil");
-    }
-
-    /**
-     * Login Opsional via RFID untuk Web Dashboard (Admin maupun User).
-     */
-    public LoginResponse loginWithRfid(RfidAuthRequest request) {
-        String uid = RfidScanService.normalize(request.getRfidUid());
-        if (uid == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "UID RFID tidak valid");
-        }
-
-        Optional<Admin> adminOpt = adminRepository.findByRfidUid(uid);
-        if (adminOpt.isPresent()) {
-            Admin admin = adminOpt.get();
-            ensureActive(admin.getIsActive(), "Akun admin dinonaktifkan");
-            return buildAdminLoginResponse(admin, "Login RFID Admin berhasil");
-        }
-
-        User user = userRepository.findByRfidUid(uid)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kartu RFID tidak terdaftar"));
-        ensureActive(user.getIsActive(), "Akun pengguna tidak aktif");
-        return buildUserLoginResponse(user, "Login RFID berhasil");
     }
 
     /**

@@ -5,6 +5,7 @@ import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.repository.AdminRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
 import com.nganu.delivery_dash.security.PasswordService;
+import com.nganu.delivery_dash.service.RfidScanService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -46,37 +47,84 @@ public class DatabaseSeeder implements CommandLineRunner {
     }
 
     private void seedUsers() {
-        if (userRepository.count() > 0) {
-            return;
+        List<DefaultUserSeed> defaults = List.of(
+                new DefaultUserSeed(
+                        "Mas Ogi",
+                        "ogi@anu.com",
+                        "ogi123",
+                        "982C69E7",
+                        LocalDate.of(2004, 5, 15),
+                        "L",
+                        65.0,
+                        172.0,
+                        198),
+                new DefaultUserSeed(
+                        "Mas Jody",
+                        "jody@anu.com",
+                        "jody123",
+                        "D33D8981",
+                        LocalDate.of(2002, 8, 12),
+                        "L",
+                        68.0,
+                        174.0,
+                        196),
+                new DefaultUserSeed(
+                        "Naubi",
+                        "naubi@anu.com",
+                        "naubi123",
+                        "D3422F52",
+                        LocalDate.of(2003, 9, 20),
+                        "P",
+                        84.0,
+                        200.0,
+                        197));
+
+        int created = 0;
+        for (DefaultUserSeed seed : defaults) {
+            if (userRepository.findByEmail(seed.email()).isPresent()) {
+                continue;
+            }
+
+            String normalizedUid = RfidScanService.normalize(seed.rfidUid());
+            if (normalizedUid == null
+                    || userRepository.findByRfidUid(normalizedUid).isPresent()
+                    || adminRepository.findByRfidUid(normalizedUid).isPresent()) {
+                log.warn("DatabaseSeeder: RFID UID {} dilewati untuk {} karena tidak valid atau sudah dipakai.",
+                        RfidScanService.mask(normalizedUid), seed.email());
+                continue;
+            }
+
+            User user = User.builder()
+                    .name(seed.name())
+                    .email(seed.email())
+                    .password(passwordService.hash(seed.rawPassword()))
+                    .rfidUid(normalizedUid)
+                    .birthDate(seed.birthDate())
+                    .gender(seed.gender())
+                    .weightKg(seed.weightKg())
+                    .heightCm(seed.heightCm())
+                    .maxHr(seed.maxHr())
+                    .isActive(true)
+                    .build();
+
+            userRepository.save(user);
+            created++;
         }
 
-        User riderWithRfid = User.builder()
-                .name("Mas Ogi")
-                .email("ogi@anu.com")
-                .password(passwordService.hash("ogi123"))
-                .rfidUid("041E310A7D7880")
-                .birthDate(LocalDate.of(2004, 5, 15))
-                .gender("L")
-                .weightKg(65.0)
-                .heightCm(172.0)
-                .maxHr(198)
-                .isActive(true)
-                .build();
+        if (created > 0) {
+            log.info("DatabaseSeeder: {} akun User default berhasil dibuat.", created);
+        }
+    }
 
-        User riderManualOnly = User.builder()
-                .name("mas jodi")
-                .email("jodi@deliverydash.com")
-                .password(passwordService.hash("user123"))
-                .rfidUid(null) // Menguji akun tanpa kartu RFID
-                .birthDate(LocalDate.of(2003, 9, 20))
-                .gender("P")
-                .weightKg(54.0)
-                .heightCm(160.0)
-                .maxHr(197)
-                .isActive(true)
-                .build();
-
-        userRepository.saveAll(List.of(riderWithRfid, riderManualOnly));
-        log.info("DatabaseSeeder: 2 akun User default berhasil dibuat.");
+    private record DefaultUserSeed(
+            String name,
+            String email,
+            String rawPassword,
+            String rfidUid,
+            LocalDate birthDate,
+            String gender,
+            double weightKg,
+            double heightCm,
+            int maxHr) {
     }
 }
