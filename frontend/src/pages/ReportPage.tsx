@@ -3,6 +3,8 @@ import { translateCoverageNotice, translateScopeLabel, useLanguage } from '../i1
 import { Icon } from '../components/Icon'
 import { PeriodFilterBar } from '../components/PeriodFilterBar'
 import { StatCard } from '../components/StatCard'
+import { DailyBarChart } from '../components/charts/DailyBarChart'
+import { ZoneDonutChart } from '../components/charts/ZoneDonutChart'
 import { fetchAdminUsersApi } from '../services/adminService'
 import {
   downloadImportTemplateApi,
@@ -105,6 +107,18 @@ export function ReportPage({ role }: { role: UserRole }) {
     }
   }
 
+  const dailyBucketsForChart = (report?.dailyTrend ?? []).map((d) => {
+    const val =
+      sensor === 'rpm'
+        ? d.avgRpm ?? 0
+        : sensor === 'weight'
+          ? d.avgWeight ?? 0
+          : d.avgBpm ?? d.avgRpm ?? d.avgWeight ?? 0
+    return { date: d.date, avg: val, count: d.count }
+  })
+
+  const chartUnit = sensor === 'rpm' ? 'RPM' : sensor === 'weight' ? 'kg' : 'BPM'
+
   return (
     <div className="cr-page report-page report-page--single">
       {/* Header khusus saat Cetak PDF */}
@@ -118,8 +132,8 @@ export function ReportPage({ role }: { role: UserRole }) {
       </div>
 
       <section className="panel no-print report-controls-panel">
-        <div className="report-filter-stack">
-          <div className="report-top-row">
+        <div className="report-controls-row">
+          <div className="report-controls-left">
             <div className="period-pills" role="group" aria-label={t('Pilih sensor', 'Select sensor')}>
               {(
                 [
@@ -139,77 +153,77 @@ export function ReportPage({ role }: { role: UserRole }) {
                 </button>
               ))}
             </div>
-            <span className="subtle-chip">{translateScopeLabel(report?.scopeLabel, lang)}</span>
+
+            <PeriodFilterBar
+              days={days}
+              isAdmin={isAdmin}
+              onDaysChange={setDays}
+              onSourceChange={setSource}
+              onUserChange={setSelectedUserId}
+              selectedUserId={selectedUserId}
+              source={source}
+              users={users}
+            />
           </div>
 
-          <PeriodFilterBar
-            days={days}
-            isAdmin={isAdmin}
-            onDaysChange={setDays}
-            onSourceChange={setSource}
-            onUserChange={setSelectedUserId}
-            selectedUserId={selectedUserId}
-            source={source}
-            users={users}
-          />
-        </div>
+          <div className="report-actions-bar">
+            <span className="subtle-chip">{translateScopeLabel(report?.scopeLabel, lang)}</span>
+            <button
+              className="ghost-button"
+              disabled={busyAction !== ''}
+              onClick={() => void handleExport('xlsx')}
+              type="button"
+            >
+              <Icon name="download" size={16} />
+              <span>{busyAction === 'xlsx' ? t('Menyiapkan…', 'Preparing…') : 'Excel (.xlsx)'}</span>
+            </button>
 
-        <div className="report-actions-bar">
-          <button
-            className="ghost-button"
-            disabled={busyAction !== ''}
-            onClick={() => void handleExport('xlsx')}
-            type="button"
-          >
-            <Icon name="download" size={17} />
-            <span>{busyAction === 'xlsx' ? t('Menyiapkan…', 'Preparing…') : t('Ekspor Excel (.xlsx)', 'Export Excel (.xlsx)')}</span>
-          </button>
+            <button
+              className="ghost-button"
+              disabled={busyAction !== ''}
+              onClick={() => void handleExport('csv')}
+              type="button"
+            >
+              <Icon name="download" size={16} />
+              <span>{busyAction === 'csv' ? t('Menyiapkan…', 'Preparing…') : 'CSV'}</span>
+            </button>
 
-          <button
-            className="ghost-button"
-            disabled={busyAction !== ''}
-            onClick={() => void handleExport('csv')}
-            type="button"
-          >
-            <Icon name="download" size={17} />
-            <span>{busyAction === 'csv' ? t('Menyiapkan…', 'Preparing…') : t('Ekspor CSV', 'Export CSV')}</span>
-          </button>
+            <button className="primary-button" onClick={() => window.print()} type="button">
+              <Icon name="pdf" size={16} />
+              <span>{t('Cetak PDF', 'Print PDF')}</span>
+            </button>
 
-          <button className="primary-button" onClick={() => window.print()} type="button">
-            <Icon name="pdf" size={17} />
-            <span>{t('Unduh / Cetak PDF', 'Download / Print PDF')}</span>
-          </button>
+            {isAdmin && (
+              <>
+                <button
+                  className="ghost-button"
+                  disabled={busyAction !== ''}
+                  onClick={() => void handleDownloadTemplate()}
+                  type="button"
+                >
+                  <Icon name="download" size={16} />
+                  <span>{busyAction === 'template' ? t('Mengunduh…', 'Downloading…') : 'Template'}</span>
+                </button>
 
-          {isAdmin && (
-            <>
-              <button
-                className="ghost-button"
-                disabled={busyAction !== ''}
-                onClick={() => void handleDownloadTemplate()}
-                type="button"
-              >
-                <Icon name="download" size={17} />
-                <span>{busyAction === 'template' ? t('Mengunduh…', 'Downloading…') : t('Unduh Template Excel', 'Download Excel Template')}</span>
-              </button>
-
-              <button
-                className="ghost-button report-import-btn"
-                disabled={busyAction !== ''}
-                onClick={() => fileInputRef.current?.click()}
-                type="button"
-              >
-                <Icon name="upload" size={17} />
-                <span>{busyAction === 'import' ? t('Mengimpor…', 'Importing…') : t('Import Data Excel', 'Import Excel Data')}</span>
-              </button>
-              <input
-                accept=".xlsx"
-                hidden
-                onChange={handleImportFile}
-                ref={fileInputRef}
-                type="file"
-              />
-            </>
-          )}
+                <button
+                  className="ghost-button report-import-btn"
+                  disabled={busyAction !== ''}
+                  onClick={() => fileInputRef.current?.click()}
+                  type="button"
+                >
+                  <Icon name="upload" size={16} />
+                  <span>{busyAction === 'import' ? t('Mengimpor…', 'Importing…') : 'Import'}</span>
+                </button>
+                <input
+                  accept=".xlsx"
+                  hidden
+                  onChange={handleImportFile}
+                  ref={fileInputRef}
+                  type="file"
+                />
+              </>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -305,8 +319,9 @@ export function ReportPage({ role }: { role: UserRole }) {
         />
       </div>
 
-      {/* Cuplikan Tabel Laporan */}
-      <section className="panel report-table-panel">
+      {/* Body 2-kolom penuh: Kiri Tabel, Kanan 2 Grafik */}
+      <div className="report-body-grid">
+        <section className="panel report-table-panel">
         <div className="panel__header">
           <div>
             <h2>
@@ -365,6 +380,36 @@ export function ReportPage({ role }: { role: UserRole }) {
           </table>
         </div>
       </section>
+
+        <div className="report-charts-col">
+          <section className="panel report-chart-card">
+            <div className="panel__header">
+              <div>
+                <h2>
+                  {t('Rata-rata Harian', 'Daily Average')} (
+                  {sensor === 'all' ? t('BPM Utama', 'Primary BPM') : sensor.toUpperCase()})
+                </h2>
+              </div>
+            </div>
+            <DailyBarChart buckets={dailyBucketsForChart} unit={chartUnit} />
+          </section>
+
+          <section className="panel report-chart-card">
+            <div className="panel__header">
+              <div>
+                <h2>{t('Proporsi Data Live vs Import', 'Live vs Imported Data Proportion')}</h2>
+              </div>
+            </div>
+            <ZoneDonutChart
+              centerLabel={t('Rekaman', 'Records')}
+              slices={[
+                { label: t('Sensor Live (LIVE)', 'Live Sensor (LIVE)'), value: report?.liveCount ?? 0 },
+                { label: t('Hasil Import (IMPORT)', 'Imported Data (IMPORT)'), value: report?.importCount ?? 0 },
+              ]}
+            />
+          </section>
+        </div>
+      </div>
     </div>
   )
 }

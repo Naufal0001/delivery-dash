@@ -5187,63 +5187,141 @@ main {
   }
 }
 
-/* 1. ReportPage single-screen */
+/* 1. ReportPage single-screen (full-width, all features visible) */
 .report-page--single {
   display: flex;
   flex-direction: column;
   gap: 10px;
   flex: 1 1 auto;
   min-height: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 .report-controls-panel {
-  padding: 12px 16px;
+  padding: 10px 14px;
   flex-shrink: 0;
 }
 
-.report-top-row {
+.report-controls-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 12px;
 }
 
-.report-page--single .report-filter-stack {
+.report-controls-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.report-controls-left .period-filter-bar {
+  margin: 0;
   gap: 8px;
 }
 
 .report-page--single .report-actions-bar {
-  margin-top: 10px;
-  gap: 8px;
+  margin-top: 0;
+  gap: 6px;
+}
+
+.report-page--single .report-actions-bar button {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.report-page--single .coverage-banner {
+  margin-top: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
 }
 
 .report-page--single .cr-report-kpi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   flex-shrink: 0;
   gap: 10px;
 }
 
 .report-page--single .cr-report-kpi .stat-card {
-  padding: 12px 16px;
+  padding: 10px 14px;
+  gap: 6px;
+}
+
+.report-page--single .cr-report-kpi .stat-card__value strong {
+  font-size: 26px;
+}
+
+.report-body-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .report-table-panel {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
   min-height: 0;
-  padding: 14px 18px;
+  padding: 12px 16px;
 }
 
 .report-table-panel .panel__header {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   flex-shrink: 0;
+}
+
+.report-table-panel .panel__header h2,
+.report-chart-card .panel__header h2 {
+  font-size: 16px;
 }
 
 .report-table-panel .admin-table-wrap {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+.report-charts-col {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+}
+
+.report-chart-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  padding: 12px 16px;
+  overflow: hidden;
+}
+
+.report-chart-card .panel__header {
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .report-page--single .cr-report-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .report-body-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-charts-col {
+    grid-template-rows: auto;
+  }
 }
 
 /* 2. ActivityHistoryPage single-screen */
