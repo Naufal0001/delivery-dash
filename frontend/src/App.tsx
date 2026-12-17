@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LanguageProvider, useLanguage, type Language } from "./i18n/LanguageContext";
+import { LanguageProvider, useLanguage } from "./i18n/LanguageContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 import {
   BrowserRouter,
@@ -36,6 +36,7 @@ import {
 } from "./services/sessionService";
 import { loadPhoto, savePhoto } from "./services/storageService";
 import { fetchProfileApi, updateProfileApi } from "./services/userService";
+import { applyPageSeo, resolvePageSeo } from "./utils/seo";
 import type {
   AuthUser,
   ServerProfile,
@@ -84,40 +85,6 @@ function toActive(session: {
   };
 }
 
-function resolvePageTitle(pathname: string, isAdmin: boolean, lang: Language): string {
-  const id = lang === "id";
-  switch (pathname) {
-    case "/dashboard":
-      return isAdmin ? (id ? "Ruang Kontrol IoT" : "IoT Control Room") : "Dashboard";
-    case "/sensor/bpm":
-      return id ? "Monitoring Sensor BPM" : "BPM Sensor Monitoring";
-    case "/sensor/rpm":
-      return id ? "Monitoring Sensor RPM" : "RPM Sensor Monitoring";
-    case "/sensor/weight":
-      return id ? "Monitoring Sensor Berat" : "Weight Sensor Monitoring";
-    case "/control":
-      return id ? "Kontrol Buzzer" : "Buzzer Control";
-    case "/report":
-      return isAdmin
-        ? id
-          ? "Laporan & Pengolahan Data"
-          : "Data Reports & Processing"
-        : id
-          ? "Laporan Data Pribadi"
-          : "Personal Data Report";
-    case "/admin":
-      return id ? "Panel Admin" : "Admin Panel";
-    case "/history":
-      return id ? "Riwayat Aktivitas" : "Activity History";
-    case "/calculator":
-      return id ? "Kalkulator Kalori" : "Calorie Calculator";
-    case "/profile":
-      return id ? "Profil Saya" : "My Profile";
-    default:
-      return id ? "Ruang Kontrol IoT" : "IoT Control Room";
-  }
-}
-
 function AppShell() {
   const { lang, t } = useLanguage();
   const location = useLocation();
@@ -158,7 +125,8 @@ function AppShell() {
     activeSessionRef.current = null;
     setSessions([]);
     setAlertCount(0);
-  }, []);
+    navigate("/login", { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
     const onUnauthorized = () => {
@@ -343,12 +311,35 @@ function AppShell() {
     [],
   );
 
+  const pageSeo = resolvePageSeo(
+    location.pathname,
+    authUser?.role ?? null,
+    lang,
+  );
+
+  useEffect(() => {
+    applyPageSeo(pageSeo);
+  }, [
+    pageSeo.documentTitle,
+    pageSeo.description,
+    pageSeo.canonicalPath,
+    pageSeo.robots,
+    pageSeo.ogLocale,
+  ]);
+
   if (!authUser) {
-    return <AuthPage notice={notice} onLogin={handleLogin} />;
+    return (
+      <Routes>
+        <Route
+          element={<AuthPage notice={notice} onLogin={handleLogin} />}
+          path="/login"
+        />
+        <Route element={<Navigate replace to="/login" />} path="*" />
+      </Routes>
+    );
   }
 
   const isAdmin = authUser.role === "ADMIN";
-  const pageTitle = resolvePageTitle(location.pathname, isAdmin, lang);
 
   return (
     <div className="app-shell">
@@ -368,7 +359,7 @@ function AppShell() {
           onProfile={!isAdmin ? () => navigate("/profile") : undefined}
           profilePhoto={profile.photo}
           role={authUser.role}
-          title={pageTitle}
+          title={pageSeo.pageTitle}
         />
         <main>
           {notice && (
@@ -478,6 +469,7 @@ function AppShell() {
               }
               path="/profile"
             />
+            <Route element={<Navigate replace to="/dashboard" />} path="/login" />
             <Route element={<Navigate replace to="/dashboard" />} path="/" />
             <Route element={<Navigate replace to="/dashboard" />} path="*" />
           </Routes>

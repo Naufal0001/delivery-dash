@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /login
+Disallow: /dashboard
+Disallow: /sensor/
+Disallow: /control
+Disallow: /report
+Disallow: /admin
+Disallow: /history
+Disallow: /calculator
+Disallow: /profile
