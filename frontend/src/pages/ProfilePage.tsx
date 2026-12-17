@@ -92,23 +92,9 @@ export function ProfilePage({
   }
 
   return (
-    <div className="profile-page">
-      <section className="calculator-intro">
-        <div className="calculator-intro__icon">
-          <Icon name="profile" size={27} />
-        </div>
-        <div>
-          <h2>{t('Profil Saya', 'My Profile')}</h2>
-          <p>
-            {t(
-              'Data profil disimpan di server dan dipakai untuk menghitung kalori sesi Anda.',
-              'Profile data is saved on the server and used to calculate calories for your sessions.',
-            )}
-          </p>
-        </div>
-      </section>
-
-      <section className="panel profile-card" aria-labelledby="profile-form-title">
+    <div className="profile-page profile-page--single">
+      <div className="profile-grid">
+        <section className="panel profile-card" aria-labelledby="profile-form-title">
         <div className="panel__header">
           <div>
             <p className="section-kicker">{t('Informasi pengendara', 'Rider information')}</p>
@@ -148,56 +134,66 @@ export function ProfilePage({
           </div>
         </div>
 
-        <div className="profile-form">
-          <label htmlFor="profile-name">{t('Nama', 'Name')}</label>
-          <input
-            id="profile-name"
-            onChange={(event) => updateField('name', event.target.value)}
-            placeholder={t('Masukkan nama Anda', 'Enter your name')}
-            type="text"
-            value={draft.name}
-          />
+        <div className="profile-form profile-form--grid">
+          <div>
+            <label htmlFor="profile-name">{t('Nama', 'Name')}</label>
+            <input
+              id="profile-name"
+              onChange={(event) => updateField('name', event.target.value)}
+              placeholder={t('Masukkan nama Anda', 'Enter your name')}
+              type="text"
+              value={draft.name}
+            />
+          </div>
 
-          <label htmlFor="profile-email">{t('Alamat email', 'Email address')}</label>
-          <input
-            aria-readonly="true"
-            className="profile-readonly"
-            id="profile-email"
-            readOnly
-            title={t('Email dipakai untuk login dan tidak bisa diubah di sini', 'Email is used for login and cannot be changed here')}
-            type="email"
-            value={draft.email}
-          />
+          <div>
+            <label htmlFor="profile-email">{t('Alamat email', 'Email address')}</label>
+            <input
+              aria-readonly="true"
+              className="profile-readonly"
+              id="profile-email"
+              readOnly
+              title={t('Email dipakai untuk login dan tidak bisa diubah di sini', 'Email is used for login and cannot be changed here')}
+              type="email"
+              value={draft.email}
+            />
+          </div>
 
-          <label htmlFor="profile-gender">{t('Jenis kelamin', 'Gender')}</label>
-          <select
-            id="profile-gender"
-            onChange={(event) => updateField('gender', event.target.value)}
-            value={draft.gender}
-          >
-            <option value="">{t('Pilih gender', 'Select gender')}</option>
-            <option value="L">{t('Laki-laki', 'Male')}</option>
-            <option value="P">{t('Perempuan', 'Female')}</option>
-          </select>
+          <div>
+            <label htmlFor="profile-gender">{t('Jenis kelamin', 'Gender')}</label>
+            <select
+              id="profile-gender"
+              onChange={(event) => updateField('gender', event.target.value)}
+              value={draft.gender}
+            >
+              <option value="">{t('Pilih gender', 'Select gender')}</option>
+              <option value="L">{t('Laki-laki', 'Male')}</option>
+              <option value="P">{t('Perempuan', 'Female')}</option>
+            </select>
+          </div>
 
-          <label htmlFor="profile-account-type">{t('Tipe akun', 'Account type')}</label>
-          <input
-            aria-readonly="true"
-            className="profile-readonly"
-            id="profile-account-type"
-            readOnly
-            type="text"
-            value={draft.accountType}
-          />
+          <div>
+            <label htmlFor="profile-account-type">{t('Tipe akun', 'Account type')}</label>
+            <input
+              aria-readonly="true"
+              className="profile-readonly"
+              id="profile-account-type"
+              readOnly
+              type="text"
+              value={draft.accountType}
+            />
+          </div>
 
-          <label htmlFor="profile-birth-date">{t('Tanggal lahir', 'Date of Birth')}</label>
-          <input
-            id="profile-birth-date"
-            max={today}
-            onChange={(event) => updateField('birthDate', event.target.value)}
-            type="date"
-            value={draft.birthDate}
-          />
+          <div>
+            <label htmlFor="profile-birth-date">{t('Tanggal lahir', 'Date of Birth')}</label>
+            <input
+              id="profile-birth-date"
+              max={today}
+              onChange={(event) => updateField('birthDate', event.target.value)}
+              type="date"
+              value={draft.birthDate}
+            />
+          </div>
 
           <div className="profile-form__row">
             <div>
@@ -246,22 +242,25 @@ export function ProfilePage({
         </button>
       </section>
 
-      <ChangePasswordCard />
+      <div className="profile-side-col">
+        <ChangePasswordCard />
 
-      <section className="panel profile-card" aria-labelledby="logout-section-title">
-        <div className="panel__header">
-          <div>
-            <h2 id="logout-section-title">{t('Sesi Akun', 'Account Session')}</h2>
-            <p className="calorie-panel__sub">
-              {t('Keluar dari akun DeliveryDash pada perangkat ini.', 'Sign out of your DeliveryDash account on this device.')}
-            </p>
+        <section className="panel profile-card profile-logout-card" aria-labelledby="logout-section-title">
+          <div className="panel__header">
+            <div>
+              <h2 id="logout-section-title">{t('Sesi Akun', 'Account Session')}</h2>
+              <p className="calorie-panel__sub">
+                {t('Keluar dari akun DeliveryDash pada perangkat ini.', 'Sign out of your DeliveryDash account on this device.')}
+              </p>
+            </div>
+            <button className="logout-button" onClick={onLogout} type="button">
+              <Icon name="logout" size={18} />
+              <span>{t('Keluar', 'Logout')}</span>
+            </button>
           </div>
-          <button className="logout-button" onClick={onLogout} type="button">
-            <Icon name="logout" size={18} />
-            <span>{t('Keluar', 'Logout')}</span>
-          </button>
-        </div>
-      </section>
+        </section>
+      </div>
+      </div>
     </div>
   )
 }

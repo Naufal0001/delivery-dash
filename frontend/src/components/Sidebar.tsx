@@ -11,14 +11,10 @@ type NavGroup = {
 export function Sidebar({
   expanded,
   role,
-  mqttConnected,
-  mqttEnabled,
   onToggle,
 }: {
   expanded: boolean
   role: UserRole
-  mqttConnected?: boolean
-  mqttEnabled?: boolean
   onToggle: () => void
 }) {
   const { t } = useLanguage()
@@ -40,6 +36,7 @@ export function Sidebar({
         { label: t('Sensor BPM', 'BPM Sensor'), path: '/sensor/bpm', icon: 'heart' },
         { label: t('Sensor RPM', 'RPM Sensor'), path: '/sensor/rpm', icon: 'activity' },
         { label: t('Sensor Berat', 'Weight Sensor'), path: '/sensor/weight', icon: 'weight' },
+        { label: t('Semua Sensor', 'All Sensors'), path: '/sensor/all', icon: 'sliders' },
       ],
     },
     {
@@ -68,8 +65,6 @@ export function Sidebar({
             ],
     },
   ]
-
-  const statusText = mqttEnabled === false ? t('Mode Demo', 'Demo Mode') : mqttConnected ? 'MQTT Online' : t('MQTT Siaga', 'MQTT Standby')
 
   return (
     <>
@@ -122,11 +117,6 @@ export function Sidebar({
             </div>
           ))}
         </nav>
-
-        <div className="sidebar__footer">
-          <div className={`connection-dot ${mqttConnected ? 'connection-dot--online' : ''}`} />
-          <span className="sidebar__footer-copy">{statusText}</span>
-        </div>
       </aside>
     </>
   )

@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { useTheme } from '../theme/ThemeContext'
-import type { UserRole } from '../types'
+import type { IotAlert, UserRole } from '../types'
+import { formatSessionDate } from '../utils/formatters'
 import { Icon, IconButton } from './Icon'
 
 export function TopBar({
@@ -8,7 +10,7 @@ export function TopBar({
   displayName,
   role,
   profilePhoto,
-  alertCount,
+  alerts,
   onMenu,
   onProfile,
   onLogout,
@@ -17,13 +19,37 @@ export function TopBar({
   displayName: string
   role: UserRole
   profilePhoto: string
-  alertCount: number
+  alerts: IotAlert[]
   onMenu: () => void
   onProfile?: () => void
   onLogout: () => void
 }) {
   const { lang, setLang, t } = useLanguage()
   const { theme, setTheme } = useTheme()
+  const [alertOpen, setAlertOpen] = useState(false)
+  const alertRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!alertOpen) return
+    const handleClickOutside = (event: MouseEvent) => {
+      if (alertRef.current && !alertRef.current.contains(event.target as Node)) {
+        setAlertOpen(false)
+      }
+    }
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAlertOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [alertOpen])
+
+  useEffect(() => {
+    if (alerts.length === 0) setAlertOpen(false)
+  }, [alerts.length])
 
   return (
     <header className="topbar">
@@ -33,11 +59,46 @@ export function TopBar({
       </div>
 
       <div className="topbar__actions">
-        {alertCount > 0 && (
-          <span className="cr-alert-badge" title={t(`${alertCount} peringatan aktif`, `${alertCount} active alerts`)}>
-            <Icon name="bell" size={15} />
-            <span>{t(`${alertCount} Peringatan`, `${alertCount} Alert`)}</span>
-          </span>
+        {alerts.length > 0 && (
+          <div className="alert-dropdown-wrap" ref={alertRef}>
+            <button
+              aria-expanded={alertOpen}
+              aria-haspopup="true"
+              className="cr-alert-badge cr-alert-badge--btn"
+              onClick={() => setAlertOpen((open) => !open)}
+              title={t(`${alerts.length} peringatan aktif`, `${alerts.length} active alerts`)}
+              type="button"
+            >
+              <Icon name="bell" size={15} />
+              <span>{t(`${alerts.length} Peringatan`, `${alerts.length} Alert`)}</span>
+            </button>
+
+            {alertOpen && (
+              <div className="alert-dropdown" role="region" aria-label={t('Detail peringatan', 'Alert details')}>
+                <div className="alert-dropdown__header">
+                  <strong>{t('Peringatan Aktif', 'Active Alerts')}</strong>
+                  <span className="subtle-chip">{alerts.length}</span>
+                </div>
+                <div className="alert-dropdown__list">
+                  {alerts.map((al) => (
+                    <div
+                      className={`alert-dropdown__item alert-dropdown__item--${al.severity.toLowerCase()}`}
+                      key={al.id}
+                    >
+                      <div className="alert-dropdown__item-head">
+                        <strong>{al.title}</strong>
+                        <span className="alert-dropdown__severity">{al.severity}</span>
+                      </div>
+                      <p>{al.message}</p>
+                      {al.timestamp && (
+                        <small>{formatSessionDate(al.timestamp)}</small>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         <div className="lang-switch" role="group" aria-label={t('Pilih tema', 'Select theme')}>

@@ -13,6 +13,7 @@ import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { ActivityHistoryPage } from "./pages/ActivityHistoryPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { AllSensorsPage } from "./pages/AllSensorsPage";
 import { AuthPage } from "./pages/AuthPage";
 import { CalorieCalculatorPage } from "./pages/CalorieCalculatorPage";
 import { ControlPage } from "./pages/ControlPage";
@@ -38,6 +39,7 @@ import { loadPhoto, savePhoto } from "./services/storageService";
 import { fetchProfileApi, updateProfileApi } from "./services/userService";
 import type {
   AuthUser,
+  IotAlert,
   ServerProfile,
   SessionSummary,
   UserProfile,
@@ -95,6 +97,8 @@ function resolvePageTitle(pathname: string, isAdmin: boolean, lang: Language): s
       return id ? "Monitoring Sensor RPM" : "RPM Sensor Monitoring";
     case "/sensor/weight":
       return id ? "Monitoring Sensor Berat" : "Weight Sensor Monitoring";
+    case "/sensor/all":
+      return id ? "Semua Sensor" : "All Sensors";
     case "/control":
       return id ? "Kontrol Buzzer" : "Buzzer Control";
     case "/report":
@@ -135,7 +139,7 @@ function AppShell() {
   );
   const [workoutBusy, setWorkoutBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [alertCount, setAlertCount] = useState(0);
+  const [alerts, setAlerts] = useState<IotAlert[]>([]);
   const [mqttStatus, setMqttStatus] = useState<{
     connected: boolean;
     enabled: boolean;
@@ -157,7 +161,7 @@ function AppShell() {
     setActiveSession(null);
     activeSessionRef.current = null;
     setSessions([]);
-    setAlertCount(0);
+    setAlerts([]);
   }, []);
 
   useEffect(() => {
@@ -215,7 +219,7 @@ function AppShell() {
     void loadUserData(authUser);
     fetchIotOverviewApi()
       .then((ov) => {
-        setAlertCount(ov.alerts.length);
+        setAlerts(ov.alerts);
         setMqttStatus({
           connected: ov.mqtt.mqttConnected,
           enabled: ov.mqtt.enabled,
@@ -354,14 +358,12 @@ function AppShell() {
     <div className="app-shell">
       <Sidebar
         expanded={sidebarExpanded}
-        mqttConnected={mqttStatus.connected}
-        mqttEnabled={mqttStatus.enabled}
         onToggle={() => setSidebarExpanded((value) => !value)}
         role={authUser.role}
       />
       <div className="app-content">
         <TopBar
-          alertCount={alertCount}
+          alerts={alerts}
           displayName={profile.name || authUser.name}
           onLogout={handleLogout}
           onMenu={() => setSidebarExpanded(true)}
@@ -389,7 +391,7 @@ function AppShell() {
                 isAdmin ? (
                   <ControlRoomPage
                     activeSessionId={activeSession?.id ?? null}
-                    onAlertsChange={setAlertCount}
+                    onAlertsChange={setAlerts}
                     onMqttChange={handleMqttChange}
                     onToggleWorkout={toggleWorkout}
                     role={authUser.role}
@@ -427,6 +429,7 @@ function AppShell() {
               }
               path="/sensor/weight"
             />
+            <Route element={<AllSensorsPage />} path="/sensor/all" />
             <Route
               element={
                 isAdmin ? <ControlPage /> : <Navigate replace to="/dashboard" />

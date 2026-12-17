@@ -3,8 +3,6 @@ import { translateCoverageNotice, translateScopeLabel, useLanguage } from '../i1
 import { Icon } from '../components/Icon'
 import { PeriodFilterBar } from '../components/PeriodFilterBar'
 import { StatCard } from '../components/StatCard'
-import { DailyBarChart } from '../components/charts/DailyBarChart'
-import { ZoneDonutChart } from '../components/charts/ZoneDonutChart'
 import { fetchAdminUsersApi } from '../services/adminService'
 import {
   downloadImportTemplateApi,
@@ -107,20 +105,8 @@ export function ReportPage({ role }: { role: UserRole }) {
     }
   }
 
-  const dailyBucketsForChart = (report?.dailyTrend ?? []).map((d) => {
-    const val =
-      sensor === 'rpm'
-        ? d.avgRpm ?? 0
-        : sensor === 'weight'
-          ? d.avgWeight ?? 0
-          : d.avgBpm ?? d.avgRpm ?? d.avgWeight ?? 0
-    return { date: d.date, avg: val, count: d.count }
-  })
-
-  const chartUnit = sensor === 'rpm' ? 'RPM' : sensor === 'weight' ? 'kg' : 'BPM'
-
   return (
-    <div className="cr-page report-page">
+    <div className="cr-page report-page report-page--single">
       {/* Header khusus saat Cetak PDF */}
       <div className="print-only-header">
         <h1>{t('Laporan Data Sensor IoT — DeliveryDash', 'IoT Sensor Data Report — DeliveryDash')}</h1>
@@ -131,42 +117,29 @@ export function ReportPage({ role }: { role: UserRole }) {
         </p>
       </div>
 
-      <section className="panel no-print">
-        <div className="panel__header">
-          <div className="cr-tile__title">
-            <span className="cr-tile__icon">
-              <Icon name="report" size={22} />
-            </span>
-            <div>
-              <h2>
-                {isAdmin
-                  ? t('Laporan, Export & Import Data IoT', 'IoT Data Reports, Export & Import')
-                  : t('Laporan & Export Data Pribadi', 'Personal Data Report & Export')}
-              </h2>
-            </div>
-          </div>
-          <span className="subtle-chip">{translateScopeLabel(report?.scopeLabel, lang)}</span>
-        </div>
-
+      <section className="panel no-print report-controls-panel">
         <div className="report-filter-stack">
-          <div className="period-pills" role="group" aria-label={t('Pilih sensor', 'Select sensor')}>
-            {(
-              [
-                ['all', t('Semua Sensor', 'All Sensors')],
-                ['bpm', 'BPM'],
-                ['rpm', 'RPM'],
-                ['weight', t('Berat', 'Weight')],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                className={sensor === val ? 'period-pill period-pill--active' : 'period-pill'}
-                key={val}
-                onClick={() => setSensor(val)}
-                type="button"
-              >
-                {label}
-              </button>
-            ))}
+          <div className="report-top-row">
+            <div className="period-pills" role="group" aria-label={t('Pilih sensor', 'Select sensor')}>
+              {(
+                [
+                  ['all', t('Semua Sensor', 'All Sensors')],
+                  ['bpm', 'BPM'],
+                  ['rpm', 'RPM'],
+                  ['weight', t('Berat', 'Weight')],
+                ] as const
+              ).map(([val, label]) => (
+                <button
+                  className={sensor === val ? 'period-pill period-pill--active' : 'period-pill'}
+                  key={val}
+                  onClick={() => setSensor(val)}
+                  type="button"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="subtle-chip">{translateScopeLabel(report?.scopeLabel, lang)}</span>
           </div>
 
           <PeriodFilterBar
@@ -332,38 +305,8 @@ export function ReportPage({ role }: { role: UserRole }) {
         />
       </div>
 
-      {/* Grafik Statistik Periode (juga ikut tercetak di PDF) */}
-      <div className="cr-two-col">
-        <section className="panel">
-          <div className="panel__header">
-            <div>
-              <h2>
-                {t('Rata-rata Harian', 'Daily Average')} (
-                {sensor === 'all' ? t('BPM Utama', 'Primary BPM') : sensor.toUpperCase()})
-              </h2>
-            </div>
-          </div>
-          <DailyBarChart buckets={dailyBucketsForChart} unit={chartUnit} />
-        </section>
-
-        <section className="panel">
-          <div className="panel__header">
-            <div>
-              <h2>{t('Proporsi Data Live vs Import', 'Live vs Imported Data Proportion')}</h2>
-            </div>
-          </div>
-          <ZoneDonutChart
-            centerLabel={t('Rekaman', 'Records')}
-            slices={[
-              { label: t('Sensor Live (LIVE)', 'Live Sensor (LIVE)'), value: report?.liveCount ?? 0 },
-              { label: t('Hasil Import (IMPORT)', 'Imported Data (IMPORT)'), value: report?.importCount ?? 0 },
-            ]}
-          />
-        </section>
-      </div>
-
       {/* Cuplikan Tabel Laporan */}
-      <section className="panel">
+      <section className="panel report-table-panel">
         <div className="panel__header">
           <div>
             <h2>
