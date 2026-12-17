@@ -5479,6 +5479,189 @@ main {
   }
 }
 
+/* ===== Dashboard Single-Screen Compact Layout ===== */
+
+@media (min-width: 901px) {
+  main:has(.dashboard--single) {
+    height: calc(100vh - 78px);
+    padding: 10px 20px 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.dashboard--single {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dashboard-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dashboard-top__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dashboard-top__head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.dashboard-stats {
+  gap: 10px;
+}
+
+.dashboard-stats .stat-card {
+  padding: 10px 14px;
+  gap: 6px;
+}
+
+.dashboard-stats .stat-card__icon {
+  width: 32px;
+  height: 32px;
+}
+
+.dashboard-stats .stat-card__value strong {
+  font-size: 26px;
+}
+
+.dashboard-workout-btn {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+
+.dashboard-split--compact {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 12px;
+}
+
+.calorie-panel--compact {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  min-height: 0;
+}
+
+.calorie-panel--compact .calorie-panel__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.calorie-panel--compact .calorie-panel__title h2 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.dash-metric-body {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.44fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dash-metric-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.calorie-panel--compact .calorie-panel__value strong {
+  font-size: clamp(42px, 4.5vw, 60px);
+  line-height: 0.92;
+}
+
+.calorie-panel--compact .calorie-panel__value span {
+  font-size: 14px;
+}
+
+.calorie-panel--compact .calorie-panel__sub {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.dash-inline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dash-inline-meta strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dash-metric-chart {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.dash-metric-chart .live-chart-empty {
+  width: 100%;
+  margin-top: 0;
+  padding: 12px;
+}
+
+/* Recent Activity compact 5-column row */
+.dashboard--single .recent-activity {
+  padding: 12px 16px;
+  flex-shrink: 0;
+}
+
+.dashboard--single .recent-activity .panel__header {
+  margin-bottom: 10px;
+}
+
+.dashboard--single .recent-activity .panel__header h2 {
+  font-size: 16px;
+}
+
+.dashboard--single .activity-fields {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dashboard--single .activity-field {
+  padding: 8px 12px;
+}
+
+@media (max-width: 1024px) {
+  .dash-metric-body {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard--single .activity-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .dashboard-split {
     grid-template-columns: 1fr;
