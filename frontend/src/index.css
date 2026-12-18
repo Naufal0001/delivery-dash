@@ -5494,7 +5494,7 @@ main {
 .dashboard--single {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -5538,9 +5538,11 @@ main {
 }
 
 .dashboard-workout-btn {
-  min-height: 40px;
-  padding: 0 18px;
-  font-size: 13px;
+  margin-top: 0;
+  min-height: 52px;
+  padding: 0 20px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .dashboard-split--compact {
@@ -5571,8 +5573,8 @@ main {
 
 .dash-metric-body {
   display: grid;
-  grid-template-columns: minmax(150px, 0.44fr) minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: minmax(140px, 0.36fr) minmax(0, 1fr);
+  align-items: stretch;
   gap: 14px;
   flex: 1 1 auto;
   min-height: 0;
@@ -5581,6 +5583,7 @@ main {
 .dash-metric-left {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 6px;
   min-width: 0;
 }
@@ -5616,14 +5619,33 @@ main {
 }
 
 .dash-metric-chart {
+  width: 100%;
   min-width: 0;
   height: 100%;
+  min-height: 0;
   display: flex;
-  align-items: center;
+  align-items: stretch;
+}
+
+.dash-metric-chart .live-chart {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.dash-metric-chart .live-chart__svg {
+  width: 100%;
+  height: auto;
+  flex: 1 1 auto;
+  max-height: 185px;
 }
 
 .dash-metric-chart .live-chart-empty {
   width: 100%;
+  height: 100%;
+  min-height: 0 !important;
   margin-top: 0;
   padding: 12px;
 }

@@ -64,7 +64,7 @@ export function HeartRatePanel({
                 ? t("Menunggu data sensor detak jantung…", "Waiting for heart rate sensor data…")
                 : t("Grafik BPM muncul saat sesi berjalan.", "BPM chart appears when session is active.")
             }
-            height={136}
+            height={210}
             maxPoints={60}
             points={active ? history : []}
             unit="BPM"

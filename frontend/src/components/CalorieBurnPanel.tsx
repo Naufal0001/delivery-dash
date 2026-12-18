@@ -108,7 +108,7 @@ export function CalorieBurnPanel({
                     "Calorie chart appears when session is active.",
                   )
             }
-            height={136}
+            height={210}
             maxPoints={60}
             points={active ? history : []}
             unit="kcal"
