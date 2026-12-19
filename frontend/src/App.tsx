@@ -13,6 +13,7 @@ import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { ActivityHistoryPage } from "./pages/ActivityHistoryPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { AllSensorsPage } from "./pages/AllSensorsPage";
 import { AuthPage } from "./pages/AuthPage";
 import { CalorieCalculatorPage } from "./pages/CalorieCalculatorPage";
 import { ControlPage } from "./pages/ControlPage";
@@ -39,6 +40,7 @@ import { fetchProfileApi, updateProfileApi } from "./services/userService";
 import { applyPageSeo, resolvePageSeo } from "./utils/seo";
 import type {
   AuthUser,
+  IotAlert,
   ServerProfile,
   SessionSummary,
   UserProfile,
@@ -85,6 +87,42 @@ function toActive(session: {
   };
 }
 
+function resolvePageTitle(pathname: string, isAdmin: boolean, lang: Language): string {
+  const id = lang === "id";
+  switch (pathname) {
+    case "/dashboard":
+      return isAdmin ? (id ? "Ruang Kontrol IoT" : "IoT Control Room") : "Dashboard";
+    case "/sensor/bpm":
+      return id ? "Monitoring Sensor BPM" : "BPM Sensor Monitoring";
+    case "/sensor/rpm":
+      return id ? "Monitoring Sensor RPM" : "RPM Sensor Monitoring";
+    case "/sensor/weight":
+      return id ? "Monitoring Sensor Berat" : "Weight Sensor Monitoring";
+    case "/sensor/all":
+      return id ? "Semua Sensor" : "All Sensors";
+    case "/control":
+      return id ? "Kontrol Buzzer" : "Buzzer Control";
+    case "/report":
+      return isAdmin
+        ? id
+          ? "Laporan & Pengolahan Data"
+          : "Data Reports & Processing"
+        : id
+          ? "Laporan Data Pribadi"
+          : "Personal Data Report";
+    case "/admin":
+      return id ? "Panel Admin" : "Admin Panel";
+    case "/history":
+      return id ? "Riwayat Aktivitas" : "Activity History";
+    case "/calculator":
+      return id ? "Kalkulator Kalori" : "Calorie Calculator";
+    case "/profile":
+      return id ? "Profil Saya" : "My Profile";
+    default:
+      return id ? "Ruang Kontrol IoT" : "IoT Control Room";
+  }
+}
+
 function AppShell() {
   const { lang, t } = useLanguage();
   const location = useLocation();
@@ -102,7 +140,7 @@ function AppShell() {
   );
   const [workoutBusy, setWorkoutBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [alertCount, setAlertCount] = useState(0);
+  const [alerts, setAlerts] = useState<IotAlert[]>([]);
   const [mqttStatus, setMqttStatus] = useState<{
     connected: boolean;
     enabled: boolean;
@@ -124,6 +162,8 @@ function AppShell() {
     setActiveSession(null);
     activeSessionRef.current = null;
     setSessions([]);
+    setAlerts([]);
+  }, []);
     setAlertCount(0);
     navigate("/login", { replace: true });
   }, [navigate]);
@@ -183,7 +223,7 @@ function AppShell() {
     void loadUserData(authUser);
     fetchIotOverviewApi()
       .then((ov) => {
-        setAlertCount(ov.alerts.length);
+        setAlerts(ov.alerts);
         setMqttStatus({
           connected: ov.mqtt.mqttConnected,
           enabled: ov.mqtt.enabled,
@@ -345,14 +385,12 @@ function AppShell() {
     <div className="app-shell">
       <Sidebar
         expanded={sidebarExpanded}
-        mqttConnected={mqttStatus.connected}
-        mqttEnabled={mqttStatus.enabled}
         onToggle={() => setSidebarExpanded((value) => !value)}
         role={authUser.role}
       />
       <div className="app-content">
         <TopBar
-          alertCount={alertCount}
+          alerts={alerts}
           displayName={profile.name || authUser.name}
           onLogout={handleLogout}
           onMenu={() => setSidebarExpanded(true)}
@@ -380,7 +418,7 @@ function AppShell() {
                 isAdmin ? (
                   <ControlRoomPage
                     activeSessionId={activeSession?.id ?? null}
-                    onAlertsChange={setAlertCount}
+                    onAlertsChange={setAlerts}
                     onMqttChange={handleMqttChange}
                     onToggleWorkout={toggleWorkout}
                     role={authUser.role}
@@ -418,6 +456,7 @@ function AppShell() {
               }
               path="/sensor/weight"
             />
+            <Route element={<AllSensorsPage />} path="/sensor/all" />
             <Route
               element={
                 isAdmin ? <ControlPage /> : <Navigate replace to="/dashboard" />

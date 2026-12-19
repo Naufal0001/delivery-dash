@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 import { MiniSparkline } from '../components/charts/MiniSparkline'
 import { fetchAdminUsersApi, forceStopSessionApi } from '../services/adminService'
 import { fetchIotOverviewApi } from '../services/iotService'
-import type { IotOverview, OverviewSensorPanel, ServerProfile, UserRole } from '../types'
+import type { IotAlert, IotOverview, OverviewSensorPanel, ServerProfile, UserRole } from '../types'
 import { formatNumber, formatSessionDate, formatStopwatch, rpmToKmh } from '../utils/formatters'
 
 const POLL_MS = 3000
@@ -49,7 +49,7 @@ export function ControlRoomPage({
   workoutStartedAt: number | null
   workoutBusy: boolean
   onToggleWorkout: () => void
-  onAlertsChange?: (count: number) => void
+  onAlertsChange?: (alerts: IotAlert[]) => void
   onMqttChange?: (connected: boolean, enabled: boolean) => void
 }) {
   const { lang, t } = useLanguage()
@@ -66,7 +66,7 @@ export function ControlRoomPage({
       const data = await fetchIotOverviewApi(isAdmin ? selectedUserId : null)
       setOverview(data)
       setError('')
-      onAlertsChange?.(data.alerts.length)
+      onAlertsChange?.(data.alerts)
       onMqttChange?.(data.mqtt.mqttConnected, data.mqtt.enabled)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data Control Room')

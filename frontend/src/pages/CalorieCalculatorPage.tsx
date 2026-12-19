@@ -50,22 +50,7 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
   }
 
   return (
-    <div className="calculator-page">
-      <section className="calculator-intro">
-        <div className="calculator-intro__icon">
-          <Icon name="calculator" size={27} />
-        </div>
-        <div>
-          <h2>{t('Kalkulator Kalori', 'Calorie Calculator')}</h2>
-          <p>
-            {t(
-              'Masukkan target kalori dan perkiraan kecepatan bersepeda untuk menghitung estimasi waktu tempuh.',
-              'Enter your calorie goal and expected cycling speed to estimate the total ride time.',
-            )}
-          </p>
-        </div>
-      </section>
-
+    <div className="calculator-page calculator-page--single">
       <section className="calculator-profile" aria-labelledby="calculator-profile-title">
         <div>
           <p className="section-kicker">{t('Profil pengendara tersimpan', 'Saved rider profile')}</p>

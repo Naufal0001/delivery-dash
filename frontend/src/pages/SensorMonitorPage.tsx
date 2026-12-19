@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BpmMonitorView } from "../components/BpmMonitorView";
 import { translateCoverageNotice, useLanguage, type Language } from "../i18n/LanguageContext";
 import { Icon } from "../components/Icon";
 import { PeriodFilterBar } from "../components/PeriodFilterBar";
@@ -257,6 +258,27 @@ export function SensorMonitorPage({
   const totalPages = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
   const pageStart = totalRecords === 0 ? 0 : page * PAGE_SIZE + 1;
   const pageEnd = Math.min(totalRecords, page * PAGE_SIZE + records.length);
+
+  if (sensorType === "bpm" || sensorType === "rpm" || sensorType === "weight") {
+    return (
+      <BpmMonitorView
+        days={days}
+        detail={detail}
+        error={error}
+        loading={loading}
+        mode={mode}
+        onDaysChange={setDays}
+        onModeChange={setMode}
+        onPageChange={setPage}
+        page={page}
+        pageEnd={pageEnd}
+        pageStart={pageStart}
+        sensorType={sensorType}
+        totalPages={totalPages}
+        totalRecords={totalRecords}
+      />
+    );
+  }
 
   return (
     <div className="cr-page">

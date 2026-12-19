@@ -50,13 +50,13 @@ export function CalorieBurnPanel({
 
   return (
     <section
-      className="panel calorie-panel dashboard-split__panel"
+      className="panel calorie-panel calorie-panel--compact dashboard-split__panel"
       aria-labelledby="calorie-panel-title"
     >
       <div className="calorie-panel__head">
         <div className="calorie-panel__title">
           <span className="calorie-panel__icon">
-            <Icon name="flame" size={24} />
+            <Icon name="flame" size={18} />
           </span>
           <div>
             <h2 id="calorie-panel-title">{t("Kalori Terbakar", "Calories Burned")}</h2>
@@ -73,59 +73,48 @@ export function CalorieBurnPanel({
         </span>
       </div>
 
-      <div className="calorie-panel__hero">
-        <div className="calorie-panel__value">
-          <strong>
-            {displayCalories !== null && displayCalories !== undefined
-              ? formatNumber(displayCalories, "", 0)
-              : "--"}
-          </strong>
-          <span>kcal</span>
+      <div className="dash-metric-body">
+        <div className="dash-metric-left">
+          <div className="calorie-panel__value">
+            <strong>
+              {displayCalories !== null && displayCalories !== undefined
+                ? formatNumber(displayCalories, "", 0)
+                : "--"}
+            </strong>
+            <span>kcal</span>
+          </div>
+          <p className="calorie-panel__sub">{subtitle}</p>
+          <div className="dash-inline-meta">
+            <span>{t("Laju pembakaran", "Burn rate")}:</span>
+            <strong>
+              {displayPerMinute !== null
+                ? `${formatNumber(displayPerMinute)} ${t("kcal/menit", "kcal/min")}`
+                : "--"}
+            </strong>
+          </div>
         </div>
-        <p className="calorie-panel__sub">{subtitle}</p>
-      </div>
 
-      <div className="calorie-panel__metrics">
-        <div>
-          <span>{t("Laju pembakaran", "Burn rate")}</span>
-          <strong>
-            {displayPerMinute !== null
-              ? `${formatNumber(displayPerMinute)} ${t("kcal/menit", "kcal/min")}`
-              : "--"}
-          </strong>
+        <div className="dash-metric-chart">
+          <LiveScrollingChart
+            color="#b42318"
+            emptyText={
+              active
+                ? t(
+                    "Menunggu data sensor untuk menghitung kalori…",
+                    "Waiting for sensor data to calculate calories…",
+                  )
+                : t(
+                    "Grafik kalori muncul saat sesi berjalan.",
+                    "Calorie chart appears when session is active.",
+                  )
+            }
+            height={210}
+            maxPoints={60}
+            points={active ? history : []}
+            unit="kcal"
+          />
         </div>
       </div>
-
-      <div className="calorie-panel__chart">
-        <LiveScrollingChart
-          color="#b42318"
-          emptyText={
-            active
-              ? t(
-                  "Menunggu data sensor untuk menghitung kalori…",
-                  "Waiting for sensor data to calculate calories…",
-                )
-              : t(
-                  "Grafik kalori akan muncul saat sesi bersepeda berjalan.",
-                  "Calorie chart will appear while a cycling session is active.",
-                )
-          }
-          height={180}
-          maxPoints={60}
-          points={active ? history : []}
-          unit="kcal"
-        />
-      </div>
-
-      <p className="calorie-panel__note">
-        <Icon name="activity" size={16} />
-        <span>
-          {t(
-            "Estimasi memakai rumus Keytel (jika BPM valid) atau MET berdasarkan intensitas RPM. Angka bersifat perkiraan dan dipengaruhi berat badan, umur, serta gender di profil.",
-            "Estimated using the Keytel formula (when BPM is valid) or MET based on RPM intensity. Values are approximate and depend on weight, age, and gender in your profile.",
-          )}
-        </span>
-      </p>
     </section>
   );
 }

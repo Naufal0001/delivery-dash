@@ -32,22 +32,7 @@ export function ActivityHistoryPage({
   }
 
   return (
-    <div className="history-page">
-      <section className="calculator-intro">
-        <div className="calculator-intro__icon">
-          <Icon name="history" size={27} />
-        </div>
-        <div>
-          <h2>{t('Riwayat Aktivitas', 'Activity History')}</h2>
-          <p>
-            {t(
-              'Semua sesi tersimpan di server, termasuk sesi yang dimainkan lewat game Unity.',
-              'All sessions are saved on the server, including sessions played via the Unity game.',
-            )}
-          </p>
-        </div>
-      </section>
-
+    <div className="history-page history-page--single">
       <section className="panel history-panel" aria-labelledby="history-list-title">
         <div className="panel__header">
           <div>

@@ -4,7 +4,6 @@ import { CalorieBurnPanel } from "../components/CalorieBurnPanel";
 import { HeartRatePanel } from "../components/HeartRatePanel";
 import { Icon } from "../components/Icon";
 import { RecentActivity } from "../components/RecentActivity";
-import { SessionChart } from "../components/SessionChart";
 import { StatCard } from "../components/StatCard";
 import type { LiveChartPoint } from "../components/charts/LiveScrollingChart";
 import {
@@ -36,7 +35,7 @@ export function DashboardPage({
   busy: boolean;
   onToggleWorkout: () => void;
 }) {
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
   const sessionActive = workoutStartedAt !== null && activeSessionId !== null;
   const [now, setNow] = useState(() => Date.now());
   const [liveData, setLiveData] = useState<LiveTelemetry | null>(null);
@@ -172,28 +171,18 @@ export function DashboardPage({
   ];
 
   return (
-    <div className="dashboard">
-      <section aria-labelledby="stats-title">
-        <div className="section-heading section-heading--workout">
-          <div>
-            <p className="section-kicker">{t("Sesi latihan", "Workout session")}</p>
-            <h2 id="stats-title">{t("Statistik Aktivitas", "Activity Statistics")}</h2>
-          </div>
-          <span className="data-note">
-            {sessionActive
-              ? lang === "id"
-                ? `Sesi DB Aktif #${activeSessionId} • ${liveData?.totalPoints ?? 0} titik data`
-                : `Active DB Session #${activeSessionId} • ${liveData?.totalPoints ?? 0} data points`
-              : t("Nilai IoT muncul saat tersedia", "IoT values appear when available")}
-          </span>
+    <div className="dashboard dashboard--single">
+      <section className="dashboard-top" aria-labelledby="stats-title">
+        <div className="dashboard-top__head">
+          <h2 id="stats-title">{t("Sesi Latihan", "Workout Session")}</h2>
         </div>
-        <div className="stats-grid stats-grid--center">
+        <div className="stats-grid stats-grid--center dashboard-stats">
           {statistics.map((stat) => (
             <StatCard {...stat} key={stat.label} />
           ))}
         </div>
         <button
-          className={`workout-session-button ${sessionActive ? "workout-session-button--stop" : ""}`}
+          className={`workout-session-button dashboard-workout-btn ${sessionActive ? "workout-session-button--stop" : ""}`}
           disabled={busy}
           onClick={onToggleWorkout}
           type="button"
@@ -201,7 +190,7 @@ export function DashboardPage({
           {busy ? (
             <span className="button-spinner" />
           ) : (
-            <Icon name={sessionActive ? "close" : "bike"} size={19} />
+            <Icon name={sessionActive ? "close" : "bike"} size={18} />
           )}
           <span>
             {busy
@@ -213,7 +202,7 @@ export function DashboardPage({
         </button>
       </section>
 
-      <div className="dashboard-split">
+      <div className="dashboard-split dashboard-split--compact">
         <CalorieBurnPanel
           active={sessionActive}
           calories={liveCalories}
@@ -230,17 +219,6 @@ export function DashboardPage({
           history={bpmHistory}
         />
       </div>
-
-      {!sessionActive && latestSession && (
-        <section className="panel" aria-labelledby="last-session-chart-title">
-          <div className="panel__header">
-            <div>
-              <h2 id="last-session-chart-title">{t("Grafik Per Data Sensor", "Chart by Sensor Data")}</h2>
-            </div>
-          </div>
-          <SessionChart sessionId={latestSession.sessionId} />
-        </section>
-      )}
 
       <RecentActivity session={latestSession} />
     </div>
