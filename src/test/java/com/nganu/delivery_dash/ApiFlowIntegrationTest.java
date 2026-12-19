@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Alur end-to-end API dengan database H2: login -> mulai sesi -> telemetri MQTT -> stop -> riwayat.
- * Data awal dari DatabaseSeeder (ogi@anu.com/ogi123, siti@deliverydash.com/user123, admin).
+ * Data awal dari DatabaseSeeder (ogi@anu.com/ogi123, jodi@deliverydash.com/user123, siti@deliverydash.com/user123, admin).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -203,7 +203,7 @@ String admin = login("admin@deliverydash.com", "admin123");
 
 mvc.perform(get("/api/admin/overview").header("Authorization", bearer(admin)))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalUsers").value(2))
+        .andExpect(jsonPath("$.totalUsers").value(3))
         .andExpect(jsonPath("$.completedSessions").value(2));
 
 mvc.perform(get("/api/admin/sessions").header("Authorization", bearer(admin)))

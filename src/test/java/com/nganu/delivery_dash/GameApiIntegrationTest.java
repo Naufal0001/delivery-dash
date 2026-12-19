@@ -22,8 +22,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.greaterThan;
-import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -86,9 +84,9 @@ class GameApiIntegrationTest {
                 .isActive(true)
                 .build());
 
-        // Auth pakai UID lowercase + spasi -> normalisasi cocok dengan "041E310A7D7880" milik Mas Ogi
+        // Auth pakai UID lowercase + spasi -> normalisasi cocok dengan "982C69E7" milik Mas Ogi
         String authBody = mvc.perform(post("/api/game/auth").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"rfidUid\":\" 041e310a7d7880 \"}"))
+                        .content("{\"rfidUid\":\" 982c69e7 \"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Mas Ogi"))
                 .andExpect(jsonPath("$.resumed").value(false))
@@ -106,7 +104,7 @@ class GameApiIntegrationTest {
 
         // Tap ulang user yang sama -> resume sesi yang sama
         mvc.perform(post("/api/game/auth").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"rfidUid\":\"041E310A7D7880\"}"))
+                        .content("{\"rfidUid\":\"982C69E7\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sessionId").value(sessionId))
                 .andExpect(jsonPath("$.resumed").value(true));
@@ -116,7 +114,7 @@ class GameApiIntegrationTest {
                         .content("{\"rfidUid\":\"11223344\"}"))
                 .andExpect(status().isConflict());
 
-        // Telemetry MQTT masuk saat sesi aktif -> tersimpan & terbaca di /latest dan /chart
+        // Telemetry MQTT masuk saat sesi aktif -> tersimpan & terbaca di /latest
         assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":120,\"rpm\":60,\"weight\":65,\"link\":1}"))
                 .isEqualTo("saved");
         assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":130,\"rpm\":70,\"weight\":65,\"link\":1}"))
@@ -129,11 +127,6 @@ class GameApiIntegrationTest {
                 .andExpect(jsonPath("$.bpm").value(130))
                 .andExpect(jsonPath("$.rpm").value(70.0))
                 .andExpect(jsonPath("$.totalPoints").value(2));
-
-        mvc.perform(get("/api/game/session/" + sessionId + "/chart"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.bpmData", hasSize(2)))
-                .andExpect(jsonPath("$.rpmData", hasSize(2)));
 
         // Validasi delivery DTO panjang > batas ditolak 400
         mvc.perform(post("/api/game/session/" + sessionId + "/end").contentType(MediaType.APPLICATION_JSON)

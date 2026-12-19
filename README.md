@@ -77,13 +77,14 @@ Test berjalan memakai H2 in-memory sehingga tidak memerlukan server MySQL yang m
 
 ## Akun Bawaan (Seeder)
 
-Jika tabel `admins` atau `users` masih kosong saat startup, backend membuat akun contoh berikut (password di-hash BCrypt):
+Saat startup, backend memastikan akun contoh berikut tersedia secara idempoten (jika email belum ada di tabel `admins`/`users`, akun dibuat dengan password di-hash BCrypt):
 
 | Role | Nama | Email | Password | RFID UID |
 |---|---|---|---|---|
 | `ADMIN` | Administrator DeliveryDash | `admin@deliverydash.com` | `admin123` | `RFID-ADMIN-01` |
-| `USER` | Mas Ogi | `ogi@anu.com` | `ogi123` | `RFID-USER-01` |
-| `USER` | Siti Aminah | `siti@deliverydash.com` | `user123` | *(tidak ada)* |
+| `USER` | Mas Ogi | `ogi@anu.com` | `ogi123` | `982C69E7` |
+| `USER` | Mas Jodi | `jodi@deliverydash.com` | `user123` | `RFID-USER-02` |
+| `USER` | Siti Aminah | `siti@deliverydash.com` | `user123` | `RFID-USER-03` |
 
 ## Daftar Endpoint API
 
@@ -94,7 +95,6 @@ Authorization: Bearer <token>
 
 ### Tanpa Token (Publik / Perangkat & Game)
 - `POST /api/auth/login` — Login manual satu pintu (User/Admin) dengan email & password, mengembalikan token.
-- `POST /api/auth/rfid` — Login dashboard via RFID UID (fallback manual).
 - `GET /api/auth/rfid/latest?after=0` — Scan RFID terbaru untuk halaman login (tanpa UID, `204` jika tidak ada).
 - `POST /api/auth/rfid/claim` — Tukar `scanId` menjadi token login user (sekali pakai, `409` jika sudah dipakai/kedaluwarsa).
 - `GET /api/game/rfid/latest?after=0` — Polling scan RFID terbaru dari MQTT untuk layar Tap RFID Unity (tanpa UID, `204` jika belum ada).
@@ -103,7 +103,6 @@ Authorization: Bearer <token>
 - `GET /api/game/session/active` — Cek sesi aktif sepeda saat ini (mis. jika sesi dimulai dari Web Dashboard).
 - `GET /api/game/session/{id}/latest` — Data sensor terbaru dan status sesi untuk Unity.
 - `POST /api/game/session/{id}/end` — Mengakhiri sesi dari Unity beserta ringkasan & `deliveries`.
-- `GET /api/game/session/{id}/chart` — Mengambil data grafik BPM & RPM sesi.
 - `GET /api/mqtt/status` — Status koneksi MQTT dan statistik payload terakhir.
 
 ### Token USER (`/api/sessions/**`, `/api/users/**`)

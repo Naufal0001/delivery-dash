@@ -6,7 +6,6 @@ import com.nganu.delivery_dash.dto.request.RfidClaimRequest;
 import com.nganu.delivery_dash.dto.request.SessionEndRequest;
 import com.nganu.delivery_dash.dto.response.ApiResponse;
 import com.nganu.delivery_dash.dto.response.AuthResponse;
-import com.nganu.delivery_dash.dto.response.ChartDataResponse;
 import com.nganu.delivery_dash.dto.response.RfidScanResponse;
 import com.nganu.delivery_dash.service.GameApiService;
 import com.nganu.delivery_dash.service.RfidScanService;
@@ -71,13 +70,5 @@ public class GameApiController {
             @Valid @RequestBody SessionEndRequest request) { // Tambahkan @Valid
         ApiResponse response = gameApiService.endSession(sessionId, request);
         return ResponseEntity.ok(response);
-    }
-
-    // 3. Endpoint Tarik Data Grafik (React Web Dashboard)
-    // GET http://localhost:8080/api/game/session/{sessionId}/chart
-    @GetMapping("/session/{sessionId}/chart")
-    public ResponseEntity<ChartDataResponse> getSessionChart(@PathVariable Long sessionId) {
-        ChartDataResponse chartData = gameApiService.getChartData(sessionId);
-        return ResponseEntity.ok(chartData);
     }
 }

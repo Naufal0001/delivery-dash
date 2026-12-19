@@ -6,7 +6,6 @@ import com.nganu.delivery_dash.entity.ControlSetting;
 import com.nganu.delivery_dash.entity.SensorLog;
 import com.nganu.delivery_dash.entity.Session;
 import com.nganu.delivery_dash.entity.SystemLog;
-import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.mqtt.MqttTestListener;
 import com.nganu.delivery_dash.repository.SensorLogRepository;
 import com.nganu.delivery_dash.repository.SessionRepository;
@@ -94,7 +93,7 @@ public class IotMonitoringService {
         int effectiveBpmThreshold = controlService.getEffectiveThreshold(
                 setting, activeSessionEntity != null ? activeSessionEntity.getUser() : null);
 
-        List<SensorLog> recentLogs = sensorLogRepository.findRecentScoped(effectiveUserId, null, PageRequest.of(0, 120));
+        List<SensorLog> recentLogs = sensorLogRepository.findRecentScoped(effectiveUserId, PageRequest.of(0, 120));
         List<SensorLog> ascForSparkline = new ArrayList<>(recentLogs);
         Collections.reverse(ascForSparkline);
 
