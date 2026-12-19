@@ -110,12 +110,12 @@ public class ControlService {
     }
 
     @Transactional
-    public void evaluateTelemetry(Integer bpm, Double weightKg, User rider) {
-        if (bpm == null && weightKg == null) {
+    public void evaluateTelemetry(Integer bpm, User rider) {
+        if (bpm == null) {
             return;
         }
         ControlSetting setting = getOrCreateSetting();
-        if (!MODE_AUTO.equals(setting.getAutomationMode()) || bpm == null) {
+        if (!MODE_AUTO.equals(setting.getAutomationMode())) {
             return;
         }
 
@@ -153,8 +153,7 @@ public class ControlService {
         handleControlAck(event.payload());
     }
 
-    @Transactional
-    public void handleControlAck(String payload) {
+    private void handleControlAck(String payload) {
         if (payload == null || payload.isBlank()) {
             return;
         }

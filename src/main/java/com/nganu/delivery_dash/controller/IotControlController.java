@@ -15,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** Endpoint controlling buzzer & aturan otomatisasi. Khusus ADMIN (AuthInterceptor). */
@@ -51,10 +50,5 @@ public class IotControlController {
     @PostMapping("/buzzer")
     public ControlCommandLog triggerBuzzer(@Valid @RequestBody BuzzerCommandRequest request, AuthPrincipal admin) {
         return controlService.sendManualBuzzerCommand(request.getCommand(), request.getReason(), admin);
-    }
-
-    @GetMapping("/history")
-    public List<ControlCommandLog> history(@RequestParam(defaultValue = "50") int limit) {
-        return controlService.getRecentHistory(limit);
     }
 }

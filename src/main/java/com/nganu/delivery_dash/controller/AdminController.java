@@ -80,9 +80,6 @@ public class AdminController {
     public ResponseEntity<UserProfileResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
         String name = request.getName().trim();
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
-        if (name.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nama tidak boleh kosong");
-        }
         if (userRepository.findByEmail(email).isPresent() || adminRepository.findByEmail(email).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email sudah terdaftar");
         }

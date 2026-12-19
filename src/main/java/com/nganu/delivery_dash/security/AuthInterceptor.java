@@ -35,7 +35,6 @@ public class AuthInterceptor implements HandlerInterceptor {
         String uri = request.getRequestURI();
         boolean adminOnly = uri.startsWith("/api/admin/")
                 || uri.startsWith("/api/iot/control/")
-                || uri.equals("/api/iot/control")
                 || uri.equals("/api/iot/data/import")
                 || uri.equals("/api/iot/data/template");
         if (adminOnly && !principal.isAdmin()) {

@@ -21,7 +21,6 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
         Double getMaxRpm();
         Double getAvgWeightKg();
         Double getMaxWeightKg();
-        Long getPoints();
     }
 
     // Seluruh log sensor milik satu sesi, urut waktu (untuk grafik)
@@ -35,8 +34,7 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
     @Query("""
             select avg(l.bpm) as avgBpm, max(l.bpm) as maxBpm,
                    avg(l.rpm) as avgRpm, max(l.rpm) as maxRpm,
-                   avg(l.weightKg) as avgWeightKg, max(l.weightKg) as maxWeightKg,
-                   count(l) as points
+                   avg(l.weightKg) as avgWeightKg, max(l.weightKg) as maxWeightKg
             from SensorLog l where l.session.sessionId = :sessionId
             """)
     SensorStats statsForSession(@Param("sessionId") Long sessionId);
@@ -66,11 +64,9 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
             left join l.session s
             left join s.user su
             where (:userId is null or u.userId = :userId or su.userId = :userId)
-              and (:dataSource is null or l.dataSource = :dataSource)
             order by l.recordedAt desc, l.logId desc
             """)
     List<SensorLog> findRecentScoped(@Param("userId") Long userId,
-                                     @Param("dataSource") String dataSource,
                                      Pageable pageable);
 
     @Query("""
