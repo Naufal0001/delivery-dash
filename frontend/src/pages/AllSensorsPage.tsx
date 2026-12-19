@@ -16,10 +16,6 @@ type SensorMeta = {
   yStep: number;
   yMinMax: number;
   defaultThreshold: number;
-  dummyLive: number[];
-  dummyMin: number;
-  dummyMax: number;
-  dummyJitter: number;
   title: (lang: Language) => string;
   getRange: (
     value: number,
@@ -27,6 +23,8 @@ type SensorMeta = {
     lang: Language,
   ) => { cls: string; label: string };
 };
+
+const ZERO_SERIES = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
 const SENSORS: SensorMeta[] = [
   {
@@ -37,13 +35,6 @@ const SENSORS: SensorMeta[] = [
     yStep: 60,
     yMinMax: 180,
     defaultThreshold: 170,
-    dummyLive: [
-      76, 78, 81, 79, 82, 80, 85, 83, 86, 82, 88, 80, 82, 79, 81, 84, 82, 78,
-      80, 77, 79, 76, 74,
-    ],
-    dummyMin: 65,
-    dummyMax: 92,
-    dummyJitter: 6,
     title: (lang) => (lang === "id" ? "DETAK JANTUNG" : "HEART RATE"),
     getRange: (value, threshold, lang) => {
       const id = lang === "id";
@@ -62,13 +53,6 @@ const SENSORS: SensorMeta[] = [
     yStep: 40,
     yMinMax: 120,
     defaultThreshold: 110,
-    dummyLive: [
-      64, 66, 69, 67, 72, 75, 73, 77, 79, 75, 72, 71, 74, 76, 78, 75, 73, 70,
-      71, 73, 74, 72, 71,
-    ],
-    dummyMin: 55,
-    dummyMax: 88,
-    dummyJitter: 6,
     title: (lang) => (lang === "id" ? "KECEPATAN (RPM)" : "SPEED (RPM)"),
     getRange: (value, threshold, lang) => {
       const id = lang === "id";
@@ -87,13 +71,6 @@ const SENSORS: SensorMeta[] = [
     yStep: 40,
     yMinMax: 120,
     defaultThreshold: 120,
-    dummyLive: [
-      65.1, 65.0, 65.2, 65.1, 65.0, 64.9, 65.0, 65.1, 65.2, 65.1, 65.0, 65.1,
-      65.0, 64.9, 65.0, 65.1, 65.0, 65.1, 65.2, 65.1, 65.0, 65.0, 65.1,
-    ],
-    dummyMin: 64.5,
-    dummyMax: 65.8,
-    dummyJitter: 0.3,
     title: (lang) => (lang === "id" ? "BERAT BADAN" : "WEIGHT"),
     getRange: (value, threshold, lang) => {
       const id = lang === "id";
@@ -307,18 +284,6 @@ export function AllSensorsPage() {
     rpm: null,
     weight: null,
   });
-  const [dummies, setDummies] = useState<Record<SensorType, number[]>>({
-    bpm: SENSORS[0].dummyLive,
-    rpm: SENSORS[1].dummyLive,
-    weight: SENSORS[2].dummyLive,
-  });
-  const [dummyClock, setDummyClock] = useState(() =>
-    new Date().toLocaleTimeString("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    }),
-  );
 
   const loadAll = useCallback(async () => {
     const [bpmRes, rpmRes, weightRes] = await Promise.allSettled([
@@ -339,37 +304,6 @@ export function AllSensorsPage() {
     return () => window.clearInterval(timer);
   }, [loadAll]);
 
-  // Animate dummy series for any sensor that has not received real backend data yet.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setDummies((prev) => {
-        const next = { ...prev };
-        for (const meta of SENSORS) {
-          const arr = prev[meta.type];
-          const last = arr[arr.length - 1] ?? meta.dummyLive[meta.dummyLive.length - 1];
-          const rawNext = Math.max(
-            meta.dummyMin,
-            Math.min(meta.dummyMax, last + (Math.random() - 0.5) * meta.dummyJitter),
-          );
-          const val =
-            meta.decimals > 0
-              ? Number(rawNext.toFixed(meta.decimals))
-              : Math.round(rawNext);
-          next[meta.type] = [...arr.slice(1), val];
-        }
-        return next;
-      });
-      setDummyClock(
-        new Date().toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        }),
-      );
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, []);
-
   const rows = useMemo(() => {
     return SENSORS.map((meta) => {
       const detail = details[meta.type];
@@ -381,22 +315,30 @@ export function AllSensorsPage() {
         ? records.length > 0
           ? [...records].reverse().slice(-30).map((r) => r.value)
           : [detail!.latestValue!]
-        : dummies[meta.type];
-      const latest =
-        hasReal && detail?.latestValue !== null && detail?.latestValue !== undefined
+        : ZERO_SERIES;
+      const latest = hasReal
+        ? detail?.latestValue !== null && detail?.latestValue !== undefined
           ? detail.latestValue
-          : values[values.length - 1];
-      const avg = values.reduce((a, b) => a + b, 0) / (values.length || 1);
-      const min = Math.min(...values);
-      const max = Math.max(...values);
+          : values[values.length - 1]
+        : 0;
+      const avg = hasReal
+        ? values.reduce((a, b) => a + b, 0) / (values.length || 1)
+        : 0;
+      const min = hasReal ? Math.min(...values) : 0;
+      const max = hasReal ? Math.max(...values) : 0;
       const threshold = detail?.threshold ?? meta.defaultThreshold;
-      const range = meta.getRange(latest, threshold, lang);
+      const range = hasReal
+        ? meta.getRange(latest, threshold, lang)
+        : {
+            cls: "bpm-range-pill--neutral",
+            label: t("Belum ada data", "No data"),
+          };
       const sensorActive =
         hasReal && detail?.status !== "NO_DATA" && detail?.status !== "IDLE";
       const updated =
         hasReal && detail?.lastUpdatedAt
           ? formatClock(detail.lastUpdatedAt)
-          : dummyClock;
+          : t("Belum ada data", "No data");
       const unit = detail?.unit || meta.unit;
 
       return {
@@ -412,7 +354,7 @@ export function AllSensorsPage() {
         updated,
       };
     });
-  }, [details, dummies, dummyClock, lang]);
+  }, [details, lang, t]);
 
   return (
     <div className="all-sensors-page">

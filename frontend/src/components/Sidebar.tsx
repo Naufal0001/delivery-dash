@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { useLanguage } from '../i18n/LanguageContext'
 import type { NavigationItem, UserRole } from '../types'
 import { Icon, IconButton } from './Icon'
@@ -18,6 +18,7 @@ export function Sidebar({
   onToggle: () => void
 }) {
   const { t } = useLanguage()
+  const navigate = useNavigate()
 
   const groups: NavGroup[] = [
     {
@@ -78,12 +79,23 @@ export function Sidebar({
       )}
       <aside className={`sidebar ${expanded ? 'sidebar--expanded' : ''}`} aria-label={t('Navigasi utama', 'Primary navigation')}>
         <div className="sidebar__brand">
-          <span className="brand-mark">
-            <Icon name="bike" size={24} />
-          </span>
-          <span className="brand-copy">
-            <strong>DeliveryDash</strong>
-          </span>
+          <button
+            aria-label={t('Kembali ke halaman utama', 'Back to landing page')}
+            className="sidebar__brand-btn"
+            onClick={() => {
+              if (expanded) onToggle()
+              navigate('/landing')
+            }}
+            title={t('Kembali ke halaman utama', 'Back to landing page')}
+            type="button"
+          >
+            <span className="brand-mark">
+              <Icon name="bike" size={24} />
+            </span>
+            <span className="brand-copy">
+              <strong>DeliveryDash</strong>
+            </span>
+          </button>
           {expanded && (
             <IconButton
               className="sidebar__close"

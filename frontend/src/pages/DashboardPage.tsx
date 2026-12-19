@@ -68,8 +68,12 @@ export function DashboardPage({
         const data = await fetchLatestTelemetryApi(activeSessionId);
         if (cancelled) return;
         setLiveData(data);
+        const hasSensorTelemetry =
+          (data.rpm !== null && data.rpm !== undefined && data.rpm > 0) ||
+          (data.bpm !== null && data.bpm !== undefined && data.bpm > 0) ||
+          (data.weightKg !== null && data.weightKg !== undefined && data.weightKg > 0);
         const kcal = data.caloriesKcal;
-        if (typeof kcal === "number") {
+        if (hasSensorTelemetry && typeof kcal === "number") {
           const label = formatClock(new Date().toISOString());
           setCalorieHistory((current) => {
             const point = { label, value: kcal };
@@ -118,14 +122,22 @@ export function DashboardPage({
     sessionActive &&
     liveData?.weightKg !== null &&
     liveData?.weightKg !== undefined;
+  const hasAnySensor =
+    (hasRpm && liveData!.rpm! > 0) ||
+    (hasBpm && liveData!.bpm! > 0) ||
+    (hasWeight && liveData!.weightKg! > 0);
   const liveCalories = sessionActive
-    ? (liveData?.caloriesKcal ?? null)
+    ? hasAnySensor
+      ? (liveData?.caloriesKcal ?? null)
+      : null
     : (latestSession?.caloriesKcal ?? null);
   const liveCaloriesPerMinute = sessionActive
-    ? (liveData?.caloriesPerMinute ??
-      (liveCalories !== null && elapsedSeconds > 0
-        ? liveCalories / (elapsedSeconds / 60)
-        : null))
+    ? hasAnySensor
+      ? (liveData?.caloriesPerMinute ??
+        (liveCalories !== null && elapsedSeconds > 0
+          ? liveCalories / (elapsedSeconds / 60)
+          : null))
+      : null
     : null;
 
   const statistics: Array<{
@@ -137,16 +149,12 @@ export function DashboardPage({
   }> = [
     {
       label: t("Berat Badan", "Weight"),
-      value: hasWeight
-        ? formatNumber(liveData!.weightKg)
-        : profile.weight || "--",
+      value: hasWeight ? formatNumber(liveData!.weightKg) : "-",
       unit: "kg",
       icon: "weight",
       detail: hasWeight
-        ? t("Langsung dari sensor", "Live from sensor")
-        : profile.weight
-          ? t("Dari profil Anda", "From your profile")
-          : t("Tambahkan berat di profil", "Add weight in profile"),
+        ? t("Langsung dari sensor loadcell", "Live from loadcell sensor")
+        : t("Menunggu data loadcell", "Waiting for loadcell data"),
     },
     {
       label: t("Kecepatan", "Speed"),

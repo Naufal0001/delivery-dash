@@ -19,6 +19,7 @@ import { CalorieCalculatorPage } from "./pages/CalorieCalculatorPage";
 import { ControlPage } from "./pages/ControlPage";
 import { ControlRoomPage } from "./pages/ControlRoomPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { LandingPage } from "./pages/LandingPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ReportPage } from "./pages/ReportPage";
 import { SensorMonitorPage } from "./pages/SensorMonitorPage";
@@ -162,16 +163,18 @@ function AppShell() {
     activeSessionRef.current = null;
     setSessions([]);
     setAlerts([]);
-  }, []);
+    navigate("/", { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
     const onUnauthorized = () => {
       handleLogout();
       setNotice("Sesi login berakhir. Silakan login kembali.");
+      navigate("/login", { replace: true });
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-  }, [handleLogout]);
+  }, [handleLogout, navigate]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -348,7 +351,35 @@ function AppShell() {
   );
 
   if (!authUser) {
-    return <AuthPage notice={notice} onLogin={handleLogin} />;
+    return (
+      <Routes>
+        <Route
+          element={
+            <LandingPage
+              isLoggedIn={false}
+              onLoginClick={() => navigate("/login")}
+              onStartCycling={() => navigate("/login")}
+            />
+          }
+          path="/"
+        />
+        <Route
+          element={<AuthPage notice={notice} onLogin={handleLogin} />}
+          path="/login"
+        />
+        <Route element={<Navigate replace to="/" />} path="*" />
+      </Routes>
+    );
+  }
+
+  if (location.pathname === "/landing") {
+    return (
+      <LandingPage
+        isLoggedIn
+        onLoginClick={() => navigate("/dashboard")}
+        onStartCycling={() => navigate("/dashboard")}
+      />
+    );
   }
 
   const isAdmin = authUser.role === "ADMIN";
