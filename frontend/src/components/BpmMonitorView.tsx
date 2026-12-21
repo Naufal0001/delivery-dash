@@ -23,11 +23,6 @@ type SensorViewConfig = {
   decimals: number;
   yStep: number;
   yMinMax: number;
-  dummyLive: number[];
-  dummyMin: number;
-  dummyMax: number;
-  dummyJitter: number;
-  dummyHistoric: ChartSample[];
   defaultThreshold: number;
   kicker: (lang: Language) => string;
   chartAria: (lang: Language) => string;
@@ -40,6 +35,11 @@ type SensorViewConfig = {
   ) => { cls: string; label: string };
 };
 
+const ZERO_CHART_POINTS: ChartSample[] = Array.from({ length: 12 }, (_, i) => ({
+  label: `${i}`,
+  value: 0,
+}));
+
 const SENSOR_CONFIG: Record<SensorType, SensorViewConfig> = {
   bpm: {
     icon: "heart",
@@ -47,25 +47,6 @@ const SENSOR_CONFIG: Record<SensorType, SensorViewConfig> = {
     decimals: 0,
     yStep: 60,
     yMinMax: 180,
-    dummyLive: [
-      78, 76, 82, 79, 83, 78, 86, 84, 85, 81, 91, 78, 81, 79, 82, 80, 88, 74,
-      83, 80, 82, 79, 72,
-    ],
-    dummyMin: 65,
-    dummyMax: 92,
-    dummyJitter: 6,
-    dummyHistoric: [
-      { label: "08:00", value: 68 },
-      { label: "09:00", value: 74 },
-      { label: "10:00", value: 86 },
-      { label: "11:00", value: 79 },
-      { label: "12:00", value: 92 },
-      { label: "13:00", value: 76 },
-      { label: "14:00", value: 71 },
-      { label: "15:00", value: 65 },
-      { label: "16:00", value: 75 },
-      { label: "17:00", value: 72 },
-    ],
     defaultThreshold: 170,
     kicker: (lang) =>
       lang === "id" ? "DETAK JANTUNG SAAT INI" : "CURRENT HEART RATE",
@@ -103,25 +84,6 @@ const SENSOR_CONFIG: Record<SensorType, SensorViewConfig> = {
     decimals: 0,
     yStep: 40,
     yMinMax: 120,
-    dummyLive: [
-      62, 65, 68, 66, 71, 74, 72, 76, 79, 75, 73, 70, 72, 75, 78, 76, 74, 71,
-      69, 72, 74, 71, 70,
-    ],
-    dummyMin: 55,
-    dummyMax: 88,
-    dummyJitter: 6,
-    dummyHistoric: [
-      { label: "08:00", value: 58 },
-      { label: "09:00", value: 66 },
-      { label: "10:00", value: 78 },
-      { label: "11:00", value: 84 },
-      { label: "12:00", value: 74 },
-      { label: "13:00", value: 68 },
-      { label: "14:00", value: 62 },
-      { label: "15:00", value: 71 },
-      { label: "16:00", value: 76 },
-      { label: "17:00", value: 70 },
-    ],
     defaultThreshold: 110,
     kicker: (lang) =>
       lang === "id" ? "KECEPATAN KAYUHAN SAAT INI" : "CURRENT SPEED (RPM)",
@@ -159,25 +121,6 @@ const SENSOR_CONFIG: Record<SensorType, SensorViewConfig> = {
     decimals: 1,
     yStep: 40,
     yMinMax: 120,
-    dummyLive: [
-      65.1, 65.0, 65.2, 65.1, 65.0, 64.9, 65.0, 65.1, 65.2, 65.1, 65.0, 65.1,
-      65.0, 64.9, 65.0, 65.1, 65.0, 65.1, 65.2, 65.1, 65.0, 65.0, 65.1,
-    ],
-    dummyMin: 64.5,
-    dummyMax: 65.8,
-    dummyJitter: 0.3,
-    dummyHistoric: [
-      { label: "08:00", value: 65.4 },
-      { label: "09:00", value: 65.2 },
-      { label: "10:00", value: 65.1 },
-      { label: "11:00", value: 64.9 },
-      { label: "12:00", value: 65.3 },
-      { label: "13:00", value: 65.5 },
-      { label: "14:00", value: 65.2 },
-      { label: "15:00", value: 65.0 },
-      { label: "16:00", value: 64.8 },
-      { label: "17:00", value: 65.1 },
-    ],
     defaultThreshold: 120,
     kicker: (lang) =>
       lang === "id" ? "BERAT BADAN SAAT INI" : "CURRENT WEIGHT",
@@ -481,18 +424,9 @@ export function BpmMonitorView({
   const [rawOpen, setRawOpen] = useState(false);
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const periodMenuRef = useRef<HTMLDivElement>(null);
-  const [dummySeries, setDummySeries] = useState<number[]>(cfg.dummyLive);
-  const [dummyUpdatedAt, setDummyUpdatedAt] = useState<string>(() =>
-    new Date().toLocaleTimeString("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    }),
-  );
 
-  // Reset dummy series & popups whenever switching between BPM, RPM, and Weight.
+  // Close popups whenever switching between BPM, RPM, and Weight.
   useEffect(() => {
-    setDummySeries(SENSOR_CONFIG[sensorType].dummyLive);
     setRawOpen(false);
     setPeriodMenuOpen(false);
   }, [sensorType]);
@@ -526,37 +460,8 @@ export function BpmMonitorView({
     (detail?.series?.length ?? 0) > 0 ||
     (detail?.stats?.count ?? 0) > 0 ||
     records.length > 0;
-  const usingDummy =
-    mode === "realtime" ? !hasRealLiveData : !hasRealHistoricData;
-
-  // Gently animate dummy values ONLY when no real backend data exists yet.
-  useEffect(() => {
-    if (!usingDummy || mode !== "realtime") return;
-    const timer = window.setInterval(() => {
-      setDummySeries((prev) => {
-        const lastVal =
-          prev[prev.length - 1] ?? cfg.dummyLive[cfg.dummyLive.length - 1];
-        const rawDelta = (Math.random() - 0.5) * cfg.dummyJitter;
-        const nextRaw = Math.max(
-          cfg.dummyMin,
-          Math.min(cfg.dummyMax, lastVal + rawDelta),
-        );
-        const nextVal =
-          cfg.decimals > 0
-            ? Number(nextRaw.toFixed(cfg.decimals))
-            : Math.round(nextRaw);
-        return [...prev.slice(1), nextVal];
-      });
-      setDummyUpdatedAt(
-        new Date().toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        }),
-      );
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [usingDummy, mode, cfg]);
+  const hasRealData =
+    mode === "realtime" ? hasRealLiveData : hasRealHistoricData;
 
   const chartPoints: ChartSample[] = useMemo(() => {
     if (mode === "realtime") {
@@ -576,7 +481,7 @@ export function BpmMonitorView({
       ) {
         return [{ label: t("Sekarang", "Now"), value: detail.latestValue }];
       }
-      return dummySeries.map((v, i) => ({ label: `${i}`, value: v }));
+      return ZERO_CHART_POINTS;
     }
 
     if (hasRealHistoricData && (detail?.series?.length ?? 0) > 0) {
@@ -585,68 +490,52 @@ export function BpmMonitorView({
         value: pt.value,
       }));
     }
-    return cfg.dummyHistoric;
-  }, [
-    mode,
-    hasRealLiveData,
-    hasRealHistoricData,
-    records,
-    detail,
-    dummySeries,
-    cfg.dummyHistoric,
-    t,
-  ]);
+    return ZERO_CHART_POINTS;
+  }, [mode, hasRealLiveData, hasRealHistoricData, records, detail, t]);
 
   const currentVal = useMemo(() => {
-    if (!usingDummy) {
-      if (detail?.latestValue !== null && detail?.latestValue !== undefined) {
-        return detail.latestValue;
-      }
-      if (chartPoints.length > 0) {
-        return chartPoints[chartPoints.length - 1].value;
-      }
+    if (!hasRealData) return 0;
+    if (detail?.latestValue !== null && detail?.latestValue !== undefined) {
+      return detail.latestValue;
     }
-    return (
-      chartPoints[chartPoints.length - 1]?.value ??
-      cfg.dummyLive[cfg.dummyLive.length - 1]
-    );
-  }, [usingDummy, detail?.latestValue, chartPoints, cfg.dummyLive]);
+    if (chartPoints.length > 0) {
+      return chartPoints[chartPoints.length - 1].value;
+    }
+    return 0;
+  }, [hasRealData, detail?.latestValue, chartPoints]);
 
   const { avgVal, minVal, maxVal } = useMemo(() => {
-    if (!usingDummy) {
-      const s = detail?.stats;
-      if (s && s.average !== null && s.min !== null && s.max !== null) {
-        return { avgVal: s.average, minVal: s.min, maxVal: s.max };
-      }
-      const vals = chartPoints.map((p) => p.value);
-      if (vals.length > 0) {
-        const sum = vals.reduce((a, b) => a + b, 0);
-        return {
-          avgVal: sum / vals.length,
-          minVal: Math.min(...vals),
-          maxVal: Math.max(...vals),
-        };
-      }
+    if (!hasRealData) {
+      return { avgVal: 0, minVal: 0, maxVal: 0 };
+    }
+    const s = detail?.stats;
+    if (s && s.average !== null && s.min !== null && s.max !== null) {
+      return { avgVal: s.average, minVal: s.min, maxVal: s.max };
     }
     const vals = chartPoints.map((p) => p.value);
-    const sum = vals.reduce((a, b) => a + b, 0);
-    return {
-      avgVal: vals.length ? sum / vals.length : currentVal,
-      minVal: vals.length ? Math.min(...vals) : currentVal,
-      maxVal: vals.length ? Math.max(...vals) : currentVal,
-    };
-  }, [usingDummy, detail?.stats, chartPoints, currentVal]);
+    if (vals.length > 0) {
+      const sum = vals.reduce((a, b) => a + b, 0);
+      return {
+        avgVal: sum / vals.length,
+        minVal: Math.min(...vals),
+        maxVal: Math.max(...vals),
+      };
+    }
+    return { avgVal: 0, minVal: 0, maxVal: 0 };
+  }, [hasRealData, detail?.stats, chartPoints]);
 
   const threshold = detail?.threshold ?? cfg.defaultThreshold;
-  const rangeInfo = cfg.getRange(currentVal, threshold, lang);
-
-  const sensorActive =
-    !usingDummy && detail?.status !== "NO_DATA" && detail?.status !== "IDLE";
+  const rangeInfo = hasRealData
+    ? cfg.getRange(currentVal, threshold, lang)
+    : {
+        cls: "bpm-range-pill--neutral",
+        label: t("Belum ada data", "No data"),
+      };
 
   const lastUpdateText =
-    !usingDummy && detail?.lastUpdatedAt
+    hasRealData && detail?.lastUpdatedAt
       ? formatClock(detail.lastUpdatedAt)
-      : dummyUpdatedAt;
+      : t("Belum ada data", "No data");
 
   return (
     <div className="bpm-single-page">
@@ -780,55 +669,6 @@ export function BpmMonitorView({
               <span>
                 {t("Pembaruan Terakhir:", "Last Update:")} {lastUpdateText}
               </span>
-            </div>
-
-            <div
-              className={`bpm-sensor-status ${sensorActive ? "bpm-sensor-status--active" : "bpm-sensor-status--idle"}`}
-              role="status"
-            >
-              <span className="bpm-sensor-status__icon" aria-hidden="true">
-                {sensorActive ? (
-                  <svg
-                    fill="none"
-                    height="15"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2.6"
-                    viewBox="0 0 24 24"
-                    width="15"
-                  >
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                ) : (
-                  <svg
-                    fill="none"
-                    height="15"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2.4"
-                    viewBox="0 0 24 24"
-                    width="15"
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 8v4" />
-                    <path d="M12 16h.01" />
-                  </svg>
-                )}
-              </span>
-              <div className="bpm-sensor-status__copy">
-                <strong>
-                  {sensorActive
-                    ? t("Sensor Aktif", "Sensor Active")
-                    : t("Sensor Belum Aktif", "Sensor Inactive")}
-                </strong>
-                <small>
-                  {sensorActive
-                    ? t("Data sedang diterima", "Receiving sensor data")
-                    : t("Menunggu data sensor", "Waiting for sensor data")}
-                </small>
-              </div>
             </div>
           </div>
 

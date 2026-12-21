@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LanguageProvider, useLanguage } from "./i18n/LanguageContext";
+import { LanguageProvider, useLanguage, type Language } from "./i18n/LanguageContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 import {
   BrowserRouter,
@@ -19,6 +19,7 @@ import { CalorieCalculatorPage } from "./pages/CalorieCalculatorPage";
 import { ControlPage } from "./pages/ControlPage";
 import { ControlRoomPage } from "./pages/ControlRoomPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { LandingPage } from "./pages/LandingPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ReportPage } from "./pages/ReportPage";
 import { SensorMonitorPage } from "./pages/SensorMonitorPage";
@@ -163,19 +164,18 @@ function AppShell() {
     activeSessionRef.current = null;
     setSessions([]);
     setAlerts([]);
-  }, []);
-    setAlertCount(0);
-    navigate("/login", { replace: true });
+    navigate("/", { replace: true });
   }, [navigate]);
 
   useEffect(() => {
     const onUnauthorized = () => {
       handleLogout();
       setNotice("Sesi login berakhir. Silakan login kembali.");
+      navigate("/login", { replace: true });
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-  }, [handleLogout]);
+  }, [handleLogout, navigate]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -371,11 +371,31 @@ function AppShell() {
     return (
       <Routes>
         <Route
+          element={
+            <LandingPage
+              isLoggedIn={false}
+              onLoginClick={() => navigate("/login")}
+              onStartCycling={() => navigate("/login")}
+            />
+          }
+          path="/"
+        />
+        <Route
           element={<AuthPage notice={notice} onLogin={handleLogin} />}
           path="/login"
         />
-        <Route element={<Navigate replace to="/login" />} path="*" />
+        <Route element={<Navigate replace to="/" />} path="*" />
       </Routes>
+    );
+  }
+
+  if (location.pathname === "/landing") {
+    return (
+      <LandingPage
+        isLoggedIn
+        onLoginClick={() => navigate("/dashboard")}
+        onStartCycling={() => navigate("/dashboard")}
+      />
     );
   }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../i18n/LanguageContext";
 import { Icon } from "../components/Icon";
 import { ApiError } from "../services/apiClient";
@@ -18,6 +19,7 @@ export function AuthPage({
   notice?: string;
 }) {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const [method, setMethod] = useState<"password" | "rfid">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -113,7 +115,13 @@ export function AuthPage({
   return (
     <div className="auth-shell">
       <section className="auth-brand-panel">
-        <div className="auth-brand">
+        <button
+          aria-label={t("Kembali ke halaman utama", "Back to landing page")}
+          className="auth-brand auth-brand-btn"
+          onClick={() => navigate("/")}
+          title={t("Kembali ke halaman utama", "Back to landing page")}
+          type="button"
+        >
           <span className="brand-mark">
             <Icon name="bike" size={24} />
           </span>
@@ -121,7 +129,7 @@ export function AuthPage({
             <strong>DeliveryDash</strong>
             <small>{t("Pemantau aktivitas bersepeda", "Bicycle activity monitor")}</small>
           </div>
-        </div>
+        </button>
         <div className="auth-brand-panel__copy">
           <p className="section-kicker">{t("Kayuh. Antar. Berkembang.", "Ride. Deliver. Progress.")}</p>
           <h1>{t("Aktivitas bersepeda Anda, semua dalam satu tempat.", "Your cycling activity, all in one place.")}</h1>
