@@ -39,6 +39,7 @@ public class IotMonitoringService {
     private final UserRepository userRepository;
     private final SystemLogRepository systemLogRepository;
     private final SessionService sessionService;
+    private final RollerMotion motion;
     private final ControlService controlService;
     private final MqttTestListener mqttListener;
 
@@ -107,7 +108,7 @@ public class IotMonitoringService {
                         evaluateBpmStatus(latestBpmLog != null ? latestBpmLog.getBpm() : null, effectiveBpmThreshold),
                         (double) effectiveBpmThreshold,
                         extractSparkline(ascForSparkline, "bpm")),
-                buildOverviewPanel("rpm", "Kecepatan Kayuhan (RPM)", "RPM", latestRpmLog,
+                buildOverviewPanel("rpm", "Putaran Roller (RPM)", "RPM", latestRpmLog,
                         latestRpmLog != null ? latestRpmLog.getRpm() : null,
                         latestRpmLog != null && latestRpmLog.getRpm() != null ? (latestRpmLog.getRpm() > 0 ? "NORMAL" : "IDLE") : "NO_DATA",
                         null,
@@ -174,7 +175,7 @@ public class IotMonitoringService {
         ControlSetting setting = controlService.getOrCreateSetting();
         double threshold = "bpm".equals(sensorType)
                 ? setting.getBpmThreshold()
-                : ("weight".equals(sensorType) ? setting.getMaxWeightKg() : 0.0);
+                : ("weight".equals(sensorType) ? setting.getMaxWeightKg() : motion.highRpmThreshold());
 
         List<SensorLog> filtered = rows.stream()
                 .filter(l -> extractSensorValue(l, sensorType) != null)
@@ -364,6 +365,9 @@ public class IotMonitoringService {
         panel.put("label", label);
         panel.put("unit", unit);
         panel.put("latestValue", latestVal != null ? round1(latestVal) : null);
+        if ("rpm".equals(sensorType) && latestVal != null) {
+            panel.put("speedKmh", motion.speedKmh(latestVal));
+        }
         panel.put("status", status);
         panel.put("threshold", threshold);
         panel.put("recordedAt", latestLog != null ? latestLog.getRecordedAt() : null);

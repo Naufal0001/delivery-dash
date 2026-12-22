@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.json.JsonParser;
 import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -41,6 +43,12 @@ public class TokenService {
     private long ttlHours;
 
     private SecretKeySpec key;
+
+    public AuthPrincipal requireBearer(String header) {
+        String token = header != null && header.startsWith("Bearer ") ? header.substring(7).trim() : null;
+        return verify(token).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                "Sesi login tidak valid atau kedaluwarsa. Silakan login ulang."));
+    }
 
     public TokenService() {
     }

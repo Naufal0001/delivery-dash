@@ -1,0 +1,119 @@
+{
+  "properties": [
+    {
+      "name": "app.auth.secret",
+      "type": "java.lang.String",
+      "description": "Kunci rahasia untuk menandatangani token autentikasi."
+    },
+    {
+      "name": "app.auth.token-ttl-hours",
+      "type": "java.lang.Long",
+      "description": "Masa berlaku token autentikasi dalam jam.",
+      "defaultValue": 12
+    },
+    {
+      "name": "app.cors.allowed-origins",
+      "type": "java.lang.String[]",
+      "description": "Pola origin yang diizinkan untuk CORS, dipisahkan dengan koma."
+    },
+    {
+      "name": "session.stale-minutes",
+      "type": "java.lang.Long",
+      "description": "Batas waktu tanpa data sensor valid sebelum sesi aktif dianggap ditinggalkan, dalam menit.",
+      "defaultValue": 30
+    },
+    {
+      "name": "game.reader-key",
+      "type": "java.lang.String",
+      "description": "Kunci reader HTTP. Kosong untuk menonaktifkan akses reader langsung."
+    },
+    {
+      "name": "session.roller-ratio",
+      "type": "java.lang.Double",
+      "description": "Jumlah putaran roller per putaran roda.",
+      "defaultValue": 23.2
+    },
+    {
+      "name": "session.wheel-circumference-m",
+      "type": "java.lang.Double",
+      "description": "Keliling roda dalam meter.",
+      "defaultValue": 2.086
+    },
+    {
+      "name": "session.max-rpm-gap-seconds",
+      "type": "java.lang.Integer",
+      "description": "Jeda maksimum antarsampel RPM untuk menghitung jarak dalam detik.",
+      "defaultValue": 10
+    },
+    {
+      "name": "mqtt.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Mengaktifkan koneksi ke broker MQTT.",
+      "defaultValue": true
+    },
+    {
+      "name": "mqtt.broker",
+      "type": "java.lang.String",
+      "description": "Alamat broker MQTT beserta protokol dan port."
+    },
+    {
+      "name": "mqtt.topic.data",
+      "type": "java.lang.String",
+      "description": "Topik MQTT untuk menerima data telemetri."
+    },
+    {
+      "name": "mqtt.topic.status",
+      "type": "java.lang.String",
+      "description": "Topik MQTT untuk menerima status perangkat."
+    },
+    {
+      "name": "mqtt.topic.rfid",
+      "type": "java.lang.String",
+      "description": "Topik MQTT khusus pemindaian RFID. Kosongkan jika RFID dikirim melalui telemetri."
+    },
+    {
+      "name": "mqtt.topic.control",
+      "type": "java.lang.String",
+      "description": "Topik MQTT untuk mengirim perintah ke perangkat."
+    },
+    {
+      "name": "mqtt.topic.control-ack",
+      "type": "java.lang.String",
+      "description": "Topik MQTT untuk menerima konfirmasi perintah dari perangkat."
+    },
+    {
+      "name": "mqtt.rfid.field",
+      "type": "java.lang.String",
+      "description": "Nama field UID kartu RFID dalam payload JSON."
+    },
+    {
+      "name": "mqtt.rfid.secret",
+      "type": "java.lang.String",
+      "description": "Nilai rahasia yang harus disertakan dalam payload RFID jika dikonfigurasi."
+    },
+    {
+      "name": "mqtt.qos.data",
+      "type": "java.lang.Integer",
+      "description": "Tingkat Quality of Service (QoS) untuk data MQTT.",
+      "defaultValue": 1
+    },
+    {
+      "name": "rfid.scan.ttl-seconds",
+      "type": "java.lang.Long",
+      "description": "Masa berlaku hasil pemindaian RFID dalam detik.",
+      "defaultValue": 60
+    },
+    {
+      "name": "rfid.scan.game-ttl-seconds",
+      "type": "java.lang.Long",
+      "description": "Usia maksimum hasil pemindaian RFID untuk game Unity dalam detik.",
+      "defaultValue": 15
+    },
+    {
+      "name": "rfid.scan.debounce-seconds",
+      "type": "java.lang.Long",
+      "description": "Jeda dalam detik untuk mengabaikan pemindaian ulang UID yang sama.",
+      "defaultValue": 3
+    }
+  ]
+}

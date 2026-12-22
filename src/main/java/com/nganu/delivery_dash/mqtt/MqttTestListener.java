@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -201,6 +202,7 @@ public class MqttTestListener implements MqttCallbackExtended {
 
     @Override
     public void messageArrived(String topic, MqttMessage msg) {
+        LocalDateTime receivedAt = LocalDateTime.now();
         String text = new String(msg.getPayload(), StandardCharsets.UTF_8);
 
         if (topicStatus.equals(topic)) {
@@ -219,6 +221,8 @@ public class MqttTestListener implements MqttCallbackExtended {
             return;
         }
 
+        // Retained scans and telemetry must never be treated as live events.
+        if (msg.isRetained()) return;
         Map<String, Object> map = parseJson(text);
         String safeText = sanitizePayload(text, map);
 
@@ -247,7 +251,7 @@ public class MqttTestListener implements MqttCallbackExtended {
         }
 
         dbWorker.submit(() -> {
-            String result = telemetryService.handlePayload(text);
+            String result = telemetryService.handlePayload(text, receivedAt);
             if ("saved".equals(result)) {
                 savedCount.incrementAndGet();
             }
@@ -341,7 +345,8 @@ public class MqttTestListener implements MqttCallbackExtended {
         if (map == null) {
             return false;
         }
-        return isPositiveNumber(map.get("bpm")) || isPositiveNumber(map.get("rpm"));
+        return isPositiveNumber(map.get("bpm")) || isPositiveNumber(map.get("rpm"))
+                || isPositiveNumber(map.get("weight")) || isPositiveNumber(map.get("weightKg"));
     }
 
     private static boolean isPositiveNumber(Object value) {

@@ -167,6 +167,7 @@ export type OverviewSensorPanel = {
   sensorType: SensorType;
   label: string;
   unit: string;
+  speedKmh?: number | null;
   latestValue: number | null;
   status: "NORMAL" | "WARNING" | "CRITICAL" | "IDLE" | "NO_DATA";
   threshold: number | null;

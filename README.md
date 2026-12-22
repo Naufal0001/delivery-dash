@@ -15,7 +15,12 @@ Sensor + RFID Reader (ESP) ──(MQTT)──▶ Spring Boot (:8080) ◀──�
 
 RFID reader (ESP32 + RC522) mengirim event ke topic MQTT yang sama dengan telemetry
 (`itenas/d11/deliverydash/telemetry`) dalam bentuk payload RFID-only, sehingga tidak
-perlu topic baru. Firmware ada di `firmware/rfid_reader/`.
+perlu topic baru. Lihat [firmware dan wiring](firmware/README.md).
+
+Pada telemetri MQTT, `weight` memakai gram (contoh `weight=2329` menjadi 2,329 kg).
+Jika `weight` tidak ada atau bernilai null, backend membaca `weightKg` dalam kilogram.
+Berat harus lebih dari 0 dan maksimal 250 kg. Jika berat kosong atau tidak valid,
+backend menyimpan berat sebagai `null` dan tetap mencatat BPM dan RPM yang valid selama sesi aktif.
 
 - **Backend**: Java 21, Spring Boot 4, Spring Data JPA, Eclipse Paho MQTT, BCrypt (`spring-security-crypto`), dan token HMAC-SHA256 stateless.
 - **Frontend**: React 19, TypeScript, Vite.
@@ -68,6 +73,10 @@ Test berjalan memakai H2 in-memory sehingga tidak memerlukan server MySQL yang m
 | `MQTT_TOPIC_DATA` | `itenas/d11/deliverydash/telemetry` | Topic telemetry + event RFID |
 | `MQTT_TOPIC_STATUS` | `itenas/d11/deliverydash/status` | Topic status master |
 | `MQTT_TOPIC_RFID` | *(kosong)* | Topic RFID terpisah (opsional; kosong = tidak dipakai) |
+| `GAME_READER_KEY` | kosong | Kunci reader HTTP langsung. Kosong menonaktifkan jalur ini. |
+| `ROLLER_RATIO` | `23.2` | Putaran roller per putaran roda |
+| `WHEEL_CIRCUMFERENCE_M` | `2.086` | Keliling roda dalam meter |
+| `MAX_RPM_GAP_SECONDS` | `10` | Jeda maksimum antarsampel untuk integrasi jarak |
 | `MQTT_RFID_FIELD` | `rfidUid` | Nama field UID di payload JSON |
 | `MQTT_RFID_SECRET` | *(kosong)* | Jika diisi, payload RFID wajib menyertakan `secret` yang sama |
 | `MQTT_QOS_DATA` | `1` | QoS subscription topic telemetry |
@@ -89,8 +98,8 @@ Saat startup, backend memastikan akun contoh berikut tersedia secara idempoten (
 |---|---|---|---|---|
 | `ADMIN` | Administrator DeliveryDash | `admin@deliverydash.com` | `admin123` | `RFID-ADMIN-01` |
 | `USER` | Mas Ogi | `ogi@anu.com` | `ogi123` | `982C69E7` |
-| `USER` | Mas Jodi | `jodi@deliverydash.com` | `user123` | `RFID-USER-02` |
-| `USER` | Siti Aminah | `siti@deliverydash.com` | `user123` | `RFID-USER-03` |
+| `USER` | Mas Jody | `jody@anu.com` | `jody123` | `D33D8981` |
+| `USER` | Naubi | `naubi@anu.com` | `naubi123` | `D3422F52` |
 
 ## Daftar Endpoint API
 
@@ -105,13 +114,14 @@ Authorization: Bearer <token>
 - `POST /api/auth/rfid/claim` — Tukar `scanId` menjadi token login user (sekali pakai, `409` jika sudah dipakai/kedaluwarsa).
 - `GET /api/game/rfid/latest?after=0` — Polling scan RFID terbaru dari MQTT untuk layar Tap RFID Unity (tanpa UID, `204` jika belum ada).
 - `POST /api/game/rfid/claim` — Tukar `scanId` menjadi sesi permainan aktif untuk Unity (sekali pakai, terpisah dari claim web).
-- `POST /api/game/auth` — Autentikasi RFID langsung dari Unity menggunakan `rfidUid` dan memulai/melanjutkan sesi aktif.
 - `GET /api/game/session/active` — Cek sesi aktif sepeda saat ini (mis. jika sesi dimulai dari Web Dashboard).
 - `GET /api/game/session/{id}/latest` — Data sensor terbaru dan status sesi untuk Unity.
 - `POST /api/game/session/{id}/end` — Mengakhiri sesi dari Unity beserta ringkasan & `deliveries`.
 - `GET /api/mqtt/status` — Status koneksi MQTT dan statistik payload terakhir.
 
 ### Token USER (`/api/sessions/**`, `/api/users/**`)
+- `GET /api/sessions/preview` — Live Preview untuk satu akun USER saat sepeda bebas. Dashboard meminta data setiap 2 detik. Hanya pembacaan setelah pratinjau dibuka yang ditampilkan. Nilai tiap sensor kedaluwarsa setelah 10 detik dan akses dilepas setelah 10 detik tanpa permintaan. Statusnya `waiting`, `ready`, `offline`, atau `busy`. Pratinjau disimpan sementara di memori tanpa membuat sesi atau menulis log latihan.
+- `GET /api/sessions/monitor` — Halaman BPM, RPM, berat, dan Semua Sensor menampilkan pratinjau saat sepeda bebas. Saat sesi aktif, hanya pemilik dan admin yang dapat memantau sesi. Grafik Live menampilkan maksimal 30 pembacaan berbeda per sensor selama halaman terbuka. Tab Historis hanya membaca data tersimpan.
 - `POST /api/sessions/start` — Memulai sesi baru atau melanjutkan sesi aktif milik user sendiri (`409 Conflict` jika sepeda dipakai user lain).
 - `GET /api/sessions/active` — Cek sesi aktif milik user yang login (rekap live BPM, RPM, dan Weight).
 - `GET /api/sessions/history?limit=50` — Riwayat sesi user yang sudah selesai/ditutup otomatis.
@@ -162,11 +172,14 @@ Catatan:
 - UID disamarkan di log dan `/api/mqtt/status`.
 - Jika `MQTT_RFID_SECRET` diisi, payload RFID tanpa `secret` yang cocok akan diabaikan.
 - Broker HiveMQ publik: gunakan secret dan jangan mengekspos backend ke internet.
-- Firmware lengkap + wiring ada di [`firmware/README.md`](firmware/README.md).
 
 ## Kontrak API Unity (`/api/game/*`)
 
-Unity berkomunikasi ke backend melalui HTTP REST API (tanpa token; data sensor BPM/RPM/Weight tetap dikirim dari ESP32 via MQTT dan otomatis tersimpan ke sesi aktif).
+Unity berkomunikasi melalui HTTP REST. ESP32 mengirim BPM, RPM roller, dan berat melalui MQTT.
+
+Nilai live tiap sensor kedaluwarsa secara terpisah setelah 10 detik. Setelah backend dimulai ulang, nilai live menunggu paket baru. Jarak dihitung dari sampel RPM tersimpan. Interval yang melebihi `MAX_RPM_GAP_SECONDS` dilewati seluruhnya. BPM valid atau RPM positif menjaga sesi tetap aktif.
+
+`rpm`, `avgRpm`, dan `maxRpm` memakai RPM roller. Untuk estimasi MET dan kategori grafik, RPM roda dipakai sebagai perkiraan intensitas, dengan membagi RPM roller oleh `ROLLER_RATIO`. Nilai ini bukan pengukuran langsung putaran pedal.
 
 ### Alur RFID → Game (Unity)
 
@@ -193,8 +206,17 @@ IEnumerator PollRfidForGame(long lastScanId) {
 }
 ```
 
+### Login manual untuk bermain
+
+1. Login dengan email dan password melalui `POST /api/auth/login`. Akun tanpa kartu tetap bisa membuka dashboard.
+2. Saat pengguna memilih **Mulai Sesi**, ambil `GET /api/users/me` dengan header `Authorization: Bearer <token>`. Jika `rfidUid` kosong, minta pengguna menghubungi admin untuk mendaftarkan kartu.
+3. Kirim `rfidUid` dari profil ke `POST /api/game/auth` dengan header yang sama. Backend menolak token tidak valid (401) dan kartu milik akun lain (403). Gunakan `sessionId` dan `startTime` dari respons untuk memulai atau melanjutkan permainan.
+
+Jalur lama `POST /api/sessions/start` juga memerlukan kartu terdaftar pada akun. Untuk tap kartu, gunakan scan MQTT dan claim. Reader HTTP tepercaya dapat memakai header `X-Reader-Key` yang cocok dengan `GAME_READER_KEY` melalui HTTPS. Jangan menanam kunci di aplikasi web atau game yang didistribusikan. Permintaan tanpa token atau kunci yang sah mendapat 401.
+
 ### 1. Mulai / Lanjutkan Sesi Langsung (`POST /api/game/auth`)
-Request:
+Kirim token pengguna atau kunci reader bersama payload berikut.
+
 ```json
 { "rfidUid": "A1B2C3D4" }
 ```
@@ -204,6 +226,7 @@ Response `200 OK`:
   "userId": 1,
   "name": "Mas Ogi",
   "sessionId": 15,
+  "startTime": "2026-04-12T09:00:00",
   "resumed": false,
   "weightKg": 65.0,
   "maxHr": 198,
@@ -250,11 +273,11 @@ Request:
 ```
 Catatan:
 - `distanceM`, `durationSec`, `caloriesKcal`, `totalScore` wajib diisi (`>= 0`).
-- Jika `caloriesKcal`, `distanceM`, `avgRpm`, `maxRpm`, `avgBpm`, atau `maxBpm` bernilai `null` atau `<= 0`, backend otomatis melengkapinya dari `SensorLog` hasil MQTT.
+- Backend mempertahankan jarak positif dari Unity. Kirim `distanceM: 0` untuk memakai jarak dari sensor. Kirim `caloriesKcal: 0` untuk meminta estimasi backend. Statistik BPM dan RPM yang kosong atau nol dilengkapi dari log MQTT.
 - Pada `deliveries`: `packageCode` (maks 30 karakter) dan `status` (maks 20 karakter, mis. `on_going`/`delivered`/`failed`) wajib diisi.
 - Mengakhiri sesi yang sudah `completed`/`abandoned` akan mengembalikan `409 Conflict`.
 
 ## Catatan Penting
-- **Endpoint `/api/game/*` untuk Unity sengaja dibiarkan tanpa token** agar kompatibel dengan klien game yang ada saat ini.
+- Batasi akses jaringan ke endpoint game untuk polling, claim, dan akhir sesi karena endpoint tersebut tetap dapat diakses tanpa token pengguna.
 - **Migrasi password otomatis**: Password lama yang masih tersimpan sebagai plain-text di database tetap dapat dipakai untuk login satu kali, lalu otomatis di-upgrade ke hash BCrypt.
 - **Foto profil**: Disimpan lokal di browser (`localStorage`), sedangkan data profil utama dan riwayat sesi tersimpan penuh di database server.

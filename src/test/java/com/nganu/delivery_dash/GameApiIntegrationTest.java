@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "game.reader-key=test-reader")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
@@ -43,6 +43,42 @@ class GameApiIntegrationTest {
     @Autowired RfidScanService rfidScanService;
 
     @Test
+    void separateSensorsExpireIndependentlyAndMotionKeepsSessionActive() throws Exception {
+        String body = mvc.perform(post("/api/game/auth").header("X-Reader-Key", "test-reader")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rfidUid\":\"982C69E7\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(body, "$.sessionId")).longValue();
+        String path = "/api/game/session/" + id;
+        Session ride = sessionRepository.findById(id).orElseThrow();
+        var now = LocalDateTime.now();
+        ride.setStartTime(now.minusMinutes(1));
+        sessionRepository.save(ride);
+        assertThat(telemetryService.handlePayload("rpm=1392", now.minusSeconds(20))).isEqualTo("saved");
+        ride.setStartTime(now.minusMinutes(40));
+        sessionRepository.save(ride);
+        assertThat(telemetryService.handlePayload("weight=65000", now.minusSeconds(3))).isEqualTo("saved");
+        mvc.perform(get(path + "/latest")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rpm").doesNotExist())
+                .andExpect(jsonPath("$.speedKmh").doesNotExist())
+                .andExpect(jsonPath("$.weightKg").value(65.0))
+                .andExpect(jsonPath("$.distanceM").value(0.0));
+        assertThat(telemetryService.handlePayload("rpm=1392", now.minusSeconds(2))).isEqualTo("saved");
+        assertThat(telemetryService.handlePayload("bpm=80", now.minusSeconds(1))).isEqualTo("saved");
+        assertThat(telemetryService.handlePayload("rpm=0", now)).isEqualTo("saved");
+        for (int poll = 0; poll < 2; poll++) {
+            mvc.perform(get(path + "/latest")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.bpm").value(80))
+                    .andExpect(jsonPath("$.weightKg").value(65.0))
+                    .andExpect(jsonPath("$.rpm").value(0.0))
+                    .andExpect(jsonPath("$.distanceM").value(4.172));
+        }
+        mvc.perform(post(path + "/end").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"distanceM\":0,\"durationSec\":600,\"caloriesKcal\":0,\"totalScore\":0}"))
+                .andExpect(status().isOk());
+        assertThat(sessionRepository.findById(id).orElseThrow().getDistanceM()).isEqualTo(4.172);
+    }
+
+    @Test
     void gameAuthActiveTelemetryChartAndEndFlow() throws Exception {
         // Awalnya belum ada sesi aktif
         mvc.perform(get("/api/game/session/active"))
@@ -50,14 +86,21 @@ class GameApiIntegrationTest {
                 .andExpect(jsonPath("$.active").value(false))
                 .andExpect(jsonPath("$.sessionId").value(nullValue()));
 
-        // Validasi RFID: kosong / terlalu panjang -> 400, tidak terdaftar -> 404
         mvc.perform(post("/api/game/auth").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rfidUid\":\"982C69E7\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/game/auth").header("X-Reader-Key", "wrong").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rfidUid\":\"982C69E7\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Validasi RFID: kosong / terlalu panjang -> 400, tidak terdaftar -> 404
+        mvc.perform(post("/api/game/auth").header("X-Reader-Key", "test-reader").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rfidUid\":\"   \"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/game/auth").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/game/auth").header("X-Reader-Key", "test-reader").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rfidUid\":\"123456789012345678901\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/game/auth").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/game/auth").header("X-Reader-Key", "test-reader").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rfidUid\":\"FFFFFFFF\"}"))
                 .andExpect(status().isNotFound());
 
@@ -69,7 +112,7 @@ class GameApiIntegrationTest {
                 .rfidUid("AABBCCDD")
                 .isActive(false)
                 .build());
-        mvc.perform(post("/api/game/auth").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/game/auth").header("X-Reader-Key", "test-reader").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rfidUid\":\"aabbccdd\"}"))
                 .andExpect(status().isForbidden());
 
@@ -85,7 +128,7 @@ class GameApiIntegrationTest {
                 .build());
 
         // Auth pakai UID lowercase + spasi -> normalisasi cocok dengan "982C69E7" milik Mas Ogi
-        String authBody = mvc.perform(post("/api/game/auth").contentType(MediaType.APPLICATION_JSON)
+        String authBody = mvc.perform(post("/api/game/auth").header("X-Reader-Key", "test-reader").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rfidUid\":\" 982c69e7 \"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Mas Ogi"))
@@ -103,21 +146,21 @@ class GameApiIntegrationTest {
                 .andExpect(jsonPath("$.name").value("Mas Ogi"));
 
         // Tap ulang user yang sama -> resume sesi yang sama
-        mvc.perform(post("/api/game/auth").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/game/auth").header("X-Reader-Key", "test-reader").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rfidUid\":\"982C69E7\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sessionId").value(sessionId))
                 .andExpect(jsonPath("$.resumed").value(true));
 
         // User lain tap saat sepeda sedang dipakai -> 409 Conflict
-        mvc.perform(post("/api/game/auth").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/game/auth").header("X-Reader-Key", "test-reader").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rfidUid\":\"11223344\"}"))
                 .andExpect(status().isConflict());
 
         // Telemetry MQTT masuk saat sesi aktif -> tersimpan & terbaca di /latest
-        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":120,\"rpm\":60,\"weight\":65,\"link\":1}"))
+        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":120,\"rpm\":60,\"weightKg\":65,\"link\":1}"))
                 .isEqualTo("saved");
-        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":130,\"rpm\":70,\"weight\":65,\"link\":1}"))
+        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":130,\"rpm\":70,\"weightKg\":65,\"link\":1}"))
                 .isEqualTo("saved");
 
         mvc.perform(get("/api/game/session/" + sessionId + "/latest"))
@@ -165,6 +208,7 @@ class GameApiIntegrationTest {
                 .andExpect(jsonPath("$.success").value(true));
 
         Session ended = sessionRepository.findById(sessionId).orElseThrow();
+        assertThat(ended.getDistanceM()).isEqualTo(1250.5);
         assertThat(ended.getStatus()).isEqualTo("completed");
         assertThat(ended.getAvgBpm()).isEqualTo(125.0);
         assertThat(ended.getMaxBpm()).isEqualTo(130);

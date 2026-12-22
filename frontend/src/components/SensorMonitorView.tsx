@@ -1,44 +1,38 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useLanguage, type Language } from "../i18n/LanguageContext";
-import type {
-  PeriodDays,
-  SensorDetailResponse,
-  SensorType,
-} from "../types";
+import { defaultHighRpm, rollerRange } from "../utils/roller"
+import { useEffect, useRef, useState } from "react"
+import { useLanguage, type Language } from "../i18n/LanguageContext"
+import type { PeriodDays, SensorDetailResponse, SensorType } from "../types"
 import {
   formatClock,
   formatNumber,
   formatSessionDate,
-} from "../utils/formatters";
-import { Icon } from "./Icon";
+} from "../utils/formatters"
+import { Icon } from "./Icon"
+
+import type { SensorMonitor } from "../hooks/useSensorMonitor"
 
 type ChartSample = {
-  label: string;
-  value: number;
-};
+  label: string
+  value: number
+}
 
 type SensorViewConfig = {
-  icon: "heart" | "activity" | "weight";
-  unit: string;
-  decimals: number;
-  yStep: number;
-  yMinMax: number;
-  defaultThreshold: number;
-  kicker: (lang: Language) => string;
-  chartAria: (lang: Language) => string;
-  rawModalTitle: (lang: Language) => string;
-  rawEmptyText: (lang: Language) => string;
+  icon: "heart" | "activity" | "weight"
+  unit: string
+  decimals: number
+  yStep: number
+  yMinMax: number
+  defaultThreshold: number
+  kicker: (lang: Language) => string
+  chartAria: (lang: Language) => string
+  rawModalTitle: (lang: Language) => string
+  rawEmptyText: (lang: Language) => string
   getRange: (
     value: number,
     threshold: number,
     lang: Language,
-  ) => { cls: string; label: string };
-};
-
-const ZERO_CHART_POINTS: ChartSample[] = Array.from({ length: 12 }, (_, i) => ({
-  label: `${i}`,
-  value: 0,
-}));
+  ) => { cls: string; label: string }
+}
 
 const SENSOR_CONFIG: Record<SensorType, SensorViewConfig> = {
   bpm: {
@@ -59,23 +53,23 @@ const SENSOR_CONFIG: Record<SensorType, SensorViewConfig> = {
         ? "Belum ada data pengukuran BPM dari database."
         : "No BPM measurement records from database yet.",
     getRange: (value, threshold, lang) => {
-      const id = lang === "id";
+      const id = lang === "id"
       if (value >= threshold) {
         return {
           cls: "bpm-range-pill--danger",
           label: id ? "Melebihi Batas" : "High Range",
-        };
+        }
       }
       if (value >= Math.round(threshold * 0.85)) {
         return {
           cls: "bpm-range-pill--warn",
           label: id ? "Waspada" : "Elevated",
-        };
+        }
       }
       return {
         cls: "bpm-range-pill--ok",
         label: id ? "Rentang Normal" : "Normal Range",
-      };
+      }
     },
   },
   rpm: {
@@ -84,36 +78,18 @@ const SENSOR_CONFIG: Record<SensorType, SensorViewConfig> = {
     decimals: 0,
     yStep: 40,
     yMinMax: 120,
-    defaultThreshold: 110,
+    defaultThreshold: defaultHighRpm,
     kicker: (lang) =>
-      lang === "id" ? "KECEPATAN KAYUHAN SAAT INI" : "CURRENT SPEED (RPM)",
+      lang === "id" ? "PUTARAN ROLLER SAAT INI" : "CURRENT ROLLER RPM",
     chartAria: (lang) =>
-      lang === "id" ? "Grafik kecepatan kayuhan RPM" : "RPM speed chart",
+      lang === "id" ? "Grafik putaran roller" : "Roller RPM chart",
     rawModalTitle: (lang) =>
       lang === "id" ? "Data Mentah Sensor RPM" : "Raw RPM Sensor Data",
     rawEmptyText: (lang) =>
       lang === "id"
         ? "Belum ada data pengukuran RPM dari database."
         : "No RPM measurement records from database yet.",
-    getRange: (value, threshold, lang) => {
-      const id = lang === "id";
-      if (value >= threshold) {
-        return {
-          cls: "bpm-range-pill--warn",
-          label: id ? "Kayuhan Tinggi" : "High Speed",
-        };
-      }
-      if (value < 30) {
-        return {
-          cls: "bpm-range-pill--warn",
-          label: id ? "Kayuhan Pelan" : "Low Pace",
-        };
-      }
-      return {
-        cls: "bpm-range-pill--ok",
-        label: id ? "Kecepatan Optimal" : "Optimal Speed",
-      };
-    },
+    getRange: rollerRange,
   },
   weight: {
     icon: "weight",
@@ -133,56 +109,56 @@ const SENSOR_CONFIG: Record<SensorType, SensorViewConfig> = {
         ? "Belum ada data pengukuran berat dari database."
         : "No weight measurement records from database yet.",
     getRange: (value, threshold, lang) => {
-      const id = lang === "id";
+      const id = lang === "id"
       if (value >= threshold) {
         return {
           cls: "bpm-range-pill--danger",
           label: id ? "Melebihi Batas" : "Over Limit",
-        };
+        }
       }
       if (value >= Math.round(threshold * 0.85)) {
         return {
           cls: "bpm-range-pill--warn",
           label: id ? "Mendekati Batas" : "Near Limit",
-        };
+        }
       }
       return {
         cls: "bpm-range-pill--ok",
         label: id ? "Beban Normal" : "Normal Load",
-      };
+      }
     },
   },
-};
+}
 
-function formatVal(value: number, decimals: number): string {
-  return decimals > 0 ? value.toFixed(decimals) : String(Math.round(value));
+function formatVal(value: number | null, decimals: number): string {
+  if (value == null) return "--"
+  return decimals > 0 ? value.toFixed(decimals) : String(Math.round(value))
 }
 
 function buildSmoothPath(coords: Array<{ x: number; y: number }>): string {
-  if (coords.length === 0) return "";
+  if (coords.length === 0) return ""
   if (coords.length === 1)
-    return `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+    return `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`
 
-  let d = `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+  let d = `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`
   for (let i = 0; i < coords.length - 1; i++) {
-    const p0 = coords[Math.max(0, i - 1)];
-    const p1 = coords[i];
-    const p2 = coords[i + 1];
-    const p3 = coords[Math.min(coords.length - 1, i + 2)];
+    const p0 = coords[Math.max(0, i - 1)]
+    const p1 = coords[i]
+    const p2 = coords[i + 1]
+    const p3 = coords[Math.min(coords.length - 1, i + 2)]
 
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    const cp1x = p1.x + (p2.x - p0.x) / 6
+    const cp1y = p1.y + (p2.y - p0.y) / 6
+    const cp2x = p2.x - (p3.x - p1.x) / 6
+    const cp2y = p2.y - (p3.y - p1.y) / 6
 
-    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`
   }
-  return d;
+  return d
 }
 
 function SensorAreaChart({
   points,
-  isLive,
   latestValue,
   unit,
   decimals,
@@ -191,79 +167,64 @@ function SensorAreaChart({
   ariaLabel,
   gradientId,
 }: {
-  points: ChartSample[];
-  isLive: boolean;
-  latestValue: number;
-  unit: string;
-  decimals: number;
-  yStep: number;
-  yMinMax: number;
-  ariaLabel: string;
-  gradientId: string;
+  points: ChartSample[]
+  latestValue: number
+  unit: string
+  decimals: number
+  yStep: number
+  yMinMax: number
+  ariaLabel: string
+  gradientId: string
 }) {
-  const { t } = useLanguage();
-  const WIDTH = 680;
-  const HEIGHT = 215;
-  const PAD = { top: 28, right: 38, bottom: 28, left: 38 };
-  const innerW = WIDTH - PAD.left - PAD.right;
-  const innerH = HEIGHT - PAD.top - PAD.bottom;
+  const WIDTH = 680
+  const HEIGHT = 215
+  const PAD = { top: 28, right: 38, bottom: 28, left: 38 }
+  const innerW = WIDTH - PAD.left - PAD.right
+  const innerH = HEIGHT - PAD.top - PAD.bottom
 
-  const maxVal = Math.max(yMinMax, ...points.map((p) => p.value));
-  const yMax = Math.ceil(maxVal / yStep) * yStep;
-  const yTicks: number[] = [];
-  for (let v = 0; v <= yMax; v += yStep) {
-    yTicks.push(v);
+  const maxVal = Math.max(yMinMax, ...points.map((p) => p.value))
+  const step = yStep * Math.ceil(maxVal / (yStep * 5))
+  const yMax = Math.ceil(maxVal / step) * step
+  const yTicks: number[] = []
+  for (let v = 0; v <= yMax; v += step) {
+    yTicks.push(v)
   }
 
   const coords = points.map((p, idx) => {
     const x =
       PAD.left +
-      (points.length === 1 ? innerW : (idx / (points.length - 1)) * innerW);
-    const clamped = Math.max(0, Math.min(yMax, p.value));
-    const y = PAD.top + innerH - (clamped / yMax) * innerH;
-    return { x, y, value: p.value, label: p.label };
-  });
+      (points.length === 1 ? innerW : (idx / (points.length - 1)) * innerW)
+    const clamped = Math.max(0, Math.min(yMax, p.value))
+    const y = PAD.top + innerH - (clamped / yMax) * innerH
+    return { x, y, value: p.value, label: p.label }
+  })
 
-  const linePath = buildSmoothPath(coords);
-  const first = coords[0];
-  const last = coords[coords.length - 1];
+  const linePath = buildSmoothPath(coords)
+  const first = coords[0]
+  const last = coords[coords.length - 1]
   const areaPath =
     coords.length > 1
       ? `${linePath} L${last.x.toFixed(1)},${(PAD.top + innerH).toFixed(1)} L${first.x.toFixed(1)},${(PAD.top + innerH).toFixed(1)} Z`
-      : "";
+      : ""
 
-  const xLabels = isLive
-    ? [
-        { x: PAD.left, text: "-30s", bold: false },
-        { x: PAD.left + innerW * 0.28, text: "-20s", bold: false },
-        { x: PAD.left + innerW * 0.56, text: "-10s", bold: false },
-        { x: PAD.left + innerW, text: t("Sekarang", "Now"), bold: true },
-      ]
-    : points.length >= 2
-      ? [
-          { x: PAD.left, text: points[0].label, bold: false },
-          {
-            x: PAD.left + innerW * 0.5,
-            text: points[Math.floor(points.length / 2)].label,
-            bold: false,
-          },
-          {
-            x: PAD.left + innerW,
-            text: points[points.length - 1].label,
-            bold: true,
-          },
-        ]
-      : [{ x: PAD.left + innerW, text: points[0]?.label ?? "", bold: true }];
+  const xLabels = coords
+    .filter(
+      (_, idx) =>
+        idx === 0 ||
+        idx === coords.length - 1 ||
+        (coords.length > 3 && idx === Math.floor(coords.length / 2)),
+    )
+    .map((point) => ({ x: point.x, text: point.label, bold: point === last }))
 
-  const pillText = `${formatVal(latestValue, decimals)} ${unit}`;
-  const pillWidth = Math.max(68, pillText.length * 7.6 + 18);
+  const pillText = `${formatVal(latestValue, decimals)} ${unit}`
+  const pillWidth = Math.max(68, pillText.length * 7.6 + 18)
   const pillX = last
     ? Math.min(
         WIDTH - pillWidth - 4,
         Math.max(PAD.left, last.x - pillWidth / 2),
       )
-    : WIDTH - pillWidth - 4;
-  const pillY = last ? Math.max(4, last.y - 38) : 12;
+    : WIDTH - pillWidth - 4
+  const pillY = last ? Math.max(4, last.y - 38) : 12
 
   return (
     <div className="bpm-chart-wrap">
@@ -282,7 +243,7 @@ function SensorAreaChart({
         </defs>
 
         {yTicks.map((tick) => {
-          const y = PAD.top + innerH - (tick / yMax) * innerH;
+          const y = PAD.top + innerH - (tick / yMax) * innerH
           return (
             <g key={tick}>
               <line
@@ -301,7 +262,7 @@ function SensorAreaChart({
                 {tick}
               </text>
             </g>
-          );
+          )
         })}
 
         <line
@@ -365,14 +326,16 @@ function SensorAreaChart({
         {xLabels.map((lbl, idx) => (
           <text
             className={
-              lbl.bold ? "bpm-chart-axis bpm-chart-axis--bold" : "bpm-chart-axis"
+              lbl.bold
+                ? "bpm-chart-axis bpm-chart-axis--bold"
+                : "bpm-chart-axis"
             }
             key={`${lbl.text}-${idx}`}
             textAnchor={
-              idx === 0
-                ? "start"
-                : idx === xLabels.length - 1
-                  ? "end"
+              idx === xLabels.length - 1
+                ? "end"
+                : idx === 0
+                  ? "start"
                   : "middle"
             }
             x={lbl.x}
@@ -383,16 +346,17 @@ function SensorAreaChart({
         ))}
       </svg>
     </div>
-  );
+  )
 }
 
-export function BpmMonitorView({
+export function SensorMonitorView({
   sensorType,
   mode,
   onModeChange,
   days,
   onDaysChange,
   detail,
+  monitor,
   loading,
   error,
   page,
@@ -402,140 +366,89 @@ export function BpmMonitorView({
   totalRecords,
   onPageChange,
 }: {
-  sensorType: SensorType;
-  mode: "realtime" | "historic";
-  onModeChange: (next: "realtime" | "historic") => void;
-  days: PeriodDays;
-  onDaysChange: (d: PeriodDays) => void;
-  detail: SensorDetailResponse | null;
-  loading: boolean;
-  error: string;
-  page: number;
-  totalPages: number;
-  pageStart: number;
-  pageEnd: number;
-  totalRecords: number;
-  onPageChange: (nextPage: number) => void;
+  sensorType: SensorType
+  mode: "realtime" | "historic"
+  onModeChange: (next: "realtime" | "historic") => void
+  days: PeriodDays
+  onDaysChange: (d: PeriodDays) => void
+  monitor: SensorMonitor
+  detail: SensorDetailResponse | null
+  loading: boolean
+  error: string
+  page: number
+  totalPages: number
+  pageStart: number
+  pageEnd: number
+  totalRecords: number
+  onPageChange: (nextPage: number) => void
 }) {
-  const { lang, t } = useLanguage();
-  const cfg = SENSOR_CONFIG[sensorType];
-  const unit = detail?.unit || cfg.unit;
+  const { lang, t } = useLanguage()
+  const cfg = SENSOR_CONFIG[sensorType]
+  const unit = detail?.unit || cfg.unit
 
-  const [rawOpen, setRawOpen] = useState(false);
-  const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
-  const periodMenuRef = useRef<HTMLDivElement>(null);
-
-  // Close popups whenever switching between BPM, RPM, and Weight.
+  const [rawOpen, setRawOpen] = useState(false)
+  const [periodMenuOpen, setPeriodMenuOpen] = useState(false)
+  const periodMenuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    setRawOpen(false);
-    setPeriodMenuOpen(false);
-  }, [sensorType]);
+    setRawOpen(false)
+    setPeriodMenuOpen(false)
+  }, [sensorType, mode, monitor.scope])
 
   useEffect(() => {
-    if (!periodMenuOpen) return;
+    if (!periodMenuOpen) return
     const handleOutside = (e: MouseEvent) => {
       if (
         periodMenuRef.current &&
         !periodMenuRef.current.contains(e.target as Node)
       ) {
-        setPeriodMenuOpen(false);
+        setPeriodMenuOpen(false)
       }
-    };
+    }
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPeriodMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
+      if (e.key === "Escape") setPeriodMenuOpen(false)
+    }
+    document.addEventListener("mousedown", handleOutside)
+    document.addEventListener("keydown", handleEsc)
     return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
-    };
-  }, [periodMenuOpen]);
-
-  const records = detail?.records ?? [];
-  const hasRealLiveData =
-    (detail?.latestValue !== null && detail?.latestValue !== undefined) ||
-    records.length > 0;
-  const hasRealHistoricData =
-    (detail?.series?.length ?? 0) > 0 ||
-    (detail?.stats?.count ?? 0) > 0 ||
-    records.length > 0;
-  const hasRealData =
-    mode === "realtime" ? hasRealLiveData : hasRealHistoricData;
-
-  const chartPoints: ChartSample[] = useMemo(() => {
-    if (mode === "realtime") {
-      if (hasRealLiveData && records.length > 0) {
-        return [...records]
-          .reverse()
-          .slice(-30)
-          .map((r) => ({
-            label: formatClock(r.recordedAt),
-            value: r.value,
-          }));
-      }
-      if (
-        hasRealLiveData &&
-        detail?.latestValue !== null &&
-        detail?.latestValue !== undefined
-      ) {
-        return [{ label: t("Sekarang", "Now"), value: detail.latestValue }];
-      }
-      return ZERO_CHART_POINTS;
+      document.removeEventListener("mousedown", handleOutside)
+      document.removeEventListener("keydown", handleEsc)
     }
+  }, [periodMenuOpen])
 
-    if (hasRealHistoricData && (detail?.series?.length ?? 0) > 0) {
-      return detail!.series.map((pt) => ({
-        label: pt.label,
-        value: pt.value,
-      }));
-    }
-    return ZERO_CHART_POINTS;
-  }, [mode, hasRealLiveData, hasRealHistoricData, records, detail, t]);
-
-  const currentVal = useMemo(() => {
-    if (!hasRealData) return 0;
-    if (detail?.latestValue !== null && detail?.latestValue !== undefined) {
-      return detail.latestValue;
-    }
-    if (chartPoints.length > 0) {
-      return chartPoints[chartPoints.length - 1].value;
-    }
-    return 0;
-  }, [hasRealData, detail?.latestValue, chartPoints]);
-
-  const { avgVal, minVal, maxVal } = useMemo(() => {
-    if (!hasRealData) {
-      return { avgVal: 0, minVal: 0, maxVal: 0 };
-    }
-    const s = detail?.stats;
-    if (s && s.average !== null && s.min !== null && s.max !== null) {
-      return { avgVal: s.average, minVal: s.min, maxVal: s.max };
-    }
-    const vals = chartPoints.map((p) => p.value);
-    if (vals.length > 0) {
-      const sum = vals.reduce((a, b) => a + b, 0);
-      return {
-        avgVal: sum / vals.length,
-        minVal: Math.min(...vals),
-        maxVal: Math.max(...vals),
-      };
-    }
-    return { avgVal: 0, minVal: 0, maxVal: 0 };
-  }, [hasRealData, detail?.stats, chartPoints]);
-
-  const threshold = detail?.threshold ?? cfg.defaultThreshold;
-  const rangeInfo = hasRealData
-    ? cfg.getRange(currentVal, threshold, lang)
-    : {
-        cls: "bpm-range-pill--neutral",
-        label: t("Belum ada data", "No data"),
-      };
-
-  const lastUpdateText =
-    hasRealData && detail?.lastUpdatedAt
-      ? formatClock(detail.lastUpdatedAt)
-      : t("Belum ada data", "No data");
+  const records = detail?.records ?? []
+  const live = mode === "realtime"
+  const samples = monitor.samples[sensorType]
+  const chartPoints: ChartSample[] = live
+    ? samples.map((point) => ({
+        label: formatClock(point.at),
+        value: point.value,
+      }))
+    : (detail?.series ?? [])
+  const currentVal = live
+    ? (samples.at(-1)?.value ?? null)
+    : (detail?.latestValue ?? null)
+  const values = chartPoints.map((point) => point.value)
+  const avgVal =
+    detail?.stats.average ??
+    (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
+  const minVal =
+    detail?.stats.min ?? (values.length ? Math.min(...values) : null)
+  const maxVal =
+    detail?.stats.max ?? (values.length ? Math.max(...values) : null)
+  const threshold =
+    (live ? monitor.thresholds[sensorType] : detail?.threshold) ??
+    cfg.defaultThreshold
+  const rangeInfo =
+    currentVal == null ? null : cfg.getRange(currentVal, threshold, lang)
+  const sensorActive = live && currentVal != null
+  const lastUpdateText = formatClock(
+    live ? samples.at(-1)?.at : detail?.lastUpdatedAt,
+  )
+  const emptyText = live
+    ? monitor.message
+    : loading
+      ? t("Memuat riwayat…", "Loading history…")
+      : t("Belum ada data pada periode ini", "No data for this period")
 
   return (
     <div className="bpm-single-page">
@@ -550,7 +463,7 @@ export function BpmMonitorView({
         <div className="bpm-card-top">
           <div className="bpm-card-kicker">
             <Icon name={cfg.icon} size={18} />
-            <span>{cfg.kicker(lang)}</span>
+            <span>{live ? cfg.kicker(lang) : cfg.chartAria(lang)}</span>
           </div>
 
           <div
@@ -560,16 +473,18 @@ export function BpmMonitorView({
           >
             <button
               aria-selected={mode === "realtime"}
-              className={`bpm-mode-pill__btn ${mode === "realtime" ? "bpm-mode-pill__btn--active" : ""}`}
+              className={`bpm-mode-pill__btn ${
+                mode === "realtime" ? "bpm-mode-pill__btn--active" : ""
+              }`}
               onClick={() => {
-                onModeChange("realtime");
-                setPeriodMenuOpen(false);
+                onModeChange("realtime")
+                setPeriodMenuOpen(false)
               }}
               role="tab"
               type="button"
             >
               <Icon name="activity" size={14} />
-              <span>Live</span>
+              <span>{live ? monitor.label : "Live"}</span>
             </button>
             <span className="bpm-mode-pill__sep" aria-hidden="true" />
             <div className="bpm-hist-dropdown-wrap" ref={periodMenuRef}>
@@ -577,13 +492,15 @@ export function BpmMonitorView({
                 aria-expanded={periodMenuOpen}
                 aria-haspopup="menu"
                 aria-selected={mode === "historic"}
-                className={`bpm-mode-pill__btn ${mode === "historic" ? "bpm-mode-pill__btn--active" : ""}`}
+                className={`bpm-mode-pill__btn ${
+                  mode === "historic" ? "bpm-mode-pill__btn--active" : ""
+                }`}
                 onClick={() => {
                   if (mode !== "historic") {
-                    onModeChange("historic");
-                    setPeriodMenuOpen(true);
+                    onModeChange("historic")
+                    setPeriodMenuOpen(true)
                   } else {
-                    setPeriodMenuOpen((open) => !open);
+                    setPeriodMenuOpen((open) => !open)
                   }
                 }}
                 role="tab"
@@ -592,7 +509,9 @@ export function BpmMonitorView({
                 <Icon name="calendar" size={14} />
                 <span>
                   {mode === "historic"
-                    ? `${t("Historis", "Historical")} (${days}${lang === "id" ? "h" : "d"})`
+                    ? `${t("Historis", "Historical")} (${days}${
+                        lang === "id" ? "h" : "d"
+                      })`
                     : t("Historis", "Historical")}
                 </span>
                 <svg
@@ -614,12 +533,16 @@ export function BpmMonitorView({
                 <div className="bpm-hist-menu" role="menu">
                   {([1, 3, 7, 14, 30] as PeriodDays[]).map((d) => (
                     <button
-                      className={`bpm-hist-menu__item ${mode === "historic" && days === d ? "bpm-hist-menu__item--active" : ""}`}
+                      className={`bpm-hist-menu__item ${
+                        mode === "historic" && days === d
+                          ? "bpm-hist-menu__item--active"
+                          : ""
+                      }`}
                       key={d}
                       onClick={() => {
-                        onDaysChange(d);
-                        onModeChange("historic");
-                        setPeriodMenuOpen(false);
+                        onDaysChange(d)
+                        onModeChange("historic")
+                        setPeriodMenuOpen(false)
                       }}
                       role="menuitem"
                       type="button"
@@ -647,22 +570,24 @@ export function BpmMonitorView({
               <span>{unit}</span>
             </div>
 
-            <span className={`bpm-range-pill ${rangeInfo.cls}`}>
-              <svg
-                aria-hidden="true"
-                fill="currentColor"
-                height="14"
-                viewBox="0 0 20 20"
-                width="14"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.707-9.293a1 1 0 0 0-1.414-1.414L9 10.586 7.707 9.293a1 1 0 0 0-1.414 1.414l2 2a1 1 0 0 0 1.414 0l4-4Z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              <span>{rangeInfo.label}</span>
-            </span>
+            {rangeInfo && (
+              <span className={`bpm-range-pill ${rangeInfo.cls}`}>
+                <svg
+                  aria-hidden="true"
+                  fill="currentColor"
+                  height="14"
+                  viewBox="0 0 20 20"
+                  width="14"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.707-9.293a1 1 0 0 0-1.414-1.414L9 10.586 7.707 9.293a1 1 0 0 0-1.414 1.414l2 2a1 1 0 0 0 1.414 0l4-4Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                <span>{rangeInfo.label}</span>
+              </span>
+            )}
 
             <div className="bpm-readout__updated">
               <Icon name="time" size={14} />
@@ -670,19 +595,77 @@ export function BpmMonitorView({
                 {t("Pembaruan Terakhir:", "Last Update:")} {lastUpdateText}
               </span>
             </div>
+
+            {live && (
+              <div
+                className={`bpm-sensor-status ${
+                  sensorActive
+                    ? "bpm-sensor-status--active"
+                    : "bpm-sensor-status--idle"
+                }`}
+                role="status"
+              >
+                <span className="bpm-sensor-status__icon" aria-hidden="true">
+                  {sensorActive ? (
+                    <svg
+                      fill="none"
+                      height="15"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2.6"
+                      viewBox="0 0 24 24"
+                      width="15"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  ) : (
+                    <svg
+                      fill="none"
+                      height="15"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2.4"
+                      viewBox="0 0 24 24"
+                      width="15"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 8v4" />
+                      <path d="M12 16h.01" />
+                    </svg>
+                  )}
+                </span>
+                <div className="bpm-sensor-status__copy">
+                  <strong>
+                    {sensorActive
+                      ? t("Sensor Aktif", "Sensor Active")
+                      : monitor.message}
+                  </strong>
+                  <small>
+                    {sensorActive
+                      ? t("Data sedang diterima", "Receiving sensor data")
+                      : monitor.label}
+                  </small>
+                </div>
+              </div>
+            )}
           </div>
 
-          <SensorAreaChart
-            ariaLabel={cfg.chartAria(lang)}
-            decimals={cfg.decimals}
-            gradientId={`sensorAreaFill-${sensorType}`}
-            isLive={mode === "realtime"}
-            latestValue={currentVal}
-            points={chartPoints}
-            unit={unit}
-            yMinMax={cfg.yMinMax}
-            yStep={cfg.yStep}
-          />
+          {currentVal != null && chartPoints.length ? (
+            <SensorAreaChart
+              ariaLabel={cfg.chartAria(lang)}
+              decimals={cfg.decimals}
+              gradientId={`sensorAreaFill-${sensorType}`}
+              latestValue={currentVal}
+              points={chartPoints}
+              unit={unit}
+              yMinMax={cfg.yMinMax}
+              yStep={cfg.yStep}
+            />
+          ) : (
+            <div className="bpm-chart-wrap sensor-empty">{emptyText}</div>
+          )}
         </div>
 
         <div className="bpm-bottom-row">
@@ -805,51 +788,77 @@ export function BpmMonitorView({
             </div>
 
             <div className="admin-table-wrap bpm-raw-modal__table">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>{t("Waktu Pencatatan", "Recorded At")}</th>
-                    <th>Device ID</th>
-                    <th>{t("Pengguna", "User")}</th>
-                    <th>{t("Nilai", "Value")}</th>
-                    <th>Status</th>
-                    <th>{t("Sumber", "Source")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {records.length === 0 && (
+              {live ? (
+                <table className="admin-table">
+                  <thead>
                     <tr>
-                      <td colSpan={6}>{cfg.rawEmptyText(lang)}</td>
+                      <th>{t("Waktu diterima", "Received at")}</th>
+                      <th>{unit}</th>
                     </tr>
-                  )}
-                  {records.map((r) => (
-                    <tr key={r.logId}>
-                      <td>{formatSessionDate(r.recordedAt)}</td>
-                      <td>
-                        <code>{r.deviceId}</code>
-                      </td>
-                      <td>{r.userName}</td>
-                      <td>
-                        <strong>{formatNumber(r.value, unit)}</strong>
-                      </td>
-                      <td>
-                        <span
-                          className={`status-pill status-pill--${r.isValid ? "completed" : "abandoned"}`}
-                        >
-                          {r.isValid ? "Valid" : "Invalid"}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className={`source-badge source-badge--${r.dataSource.toLowerCase()}`}
-                        >
-                          {r.dataSource}
-                        </span>
-                      </td>
+                  </thead>
+                  <tbody>
+                    {!samples.length && (
+                      <tr>
+                        <td colSpan={2}>{emptyText}</td>
+                      </tr>
+                    )}
+                    {[...samples].reverse().map((sample) => (
+                      <tr key={sample.at}>
+                        <td>{formatClock(sample.at)}</td>
+                        <td>{sample.value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>{t("Waktu Pencatatan", "Recorded At")}</th>
+                      <th>Device ID</th>
+                      <th>{t("Pengguna", "User")}</th>
+                      <th>{t("Nilai", "Value")}</th>
+                      <th>Status</th>
+                      <th>{t("Sumber", "Source")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {records.length === 0 && (
+                      <tr>
+                        <td colSpan={6}>{cfg.rawEmptyText(lang)}</td>
+                      </tr>
+                    )}
+                    {records.map((r) => (
+                      <tr key={r.logId}>
+                        <td>{formatSessionDate(r.recordedAt)}</td>
+                        <td>
+                          <code>{r.deviceId}</code>
+                        </td>
+                        <td>{r.userName}</td>
+                        <td>
+                          <strong>{formatNumber(r.value, unit)}</strong>
+                        </td>
+                        <td>
+                          <span
+                            className={`status-pill status-pill--${
+                              r.isValid ? "completed" : "abandoned"
+                            }`}
+                          >
+                            {r.isValid ? "Valid" : "Invalid"}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            className={`source-badge source-badge--${r.dataSource.toLowerCase()}`}
+                          >
+                            {r.dataSource}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
 
             {mode === "historic" && totalRecords > 0 && (
@@ -886,5 +895,5 @@ export function BpmMonitorView({
         </div>
       )}
     </div>
-  );
+  )
 }

@@ -1,12 +1,5 @@
 export const ESTIMATED_CALORIES_PER_MINUTE_PER_KMH = 0.4;
 
-/** Keliling roda (m), sama dengan session.wheel-circumference-m di backend. */
-export const WHEEL_CIRCUMFERENCE_M = 2.1;
-
-export function rpmToKmh(rpm: number): number {
-  return (rpm * WHEEL_CIRCUMFERENCE_M * 60) / 1000;
-}
-
 export function formatNumber(
   value: number | null | undefined,
   unit = "",

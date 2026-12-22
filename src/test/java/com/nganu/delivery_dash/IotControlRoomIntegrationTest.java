@@ -97,13 +97,21 @@ class IotControlRoomIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         int sessionId = JsonPath.read(started, "$.sessionId");
 
-        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":168,\"rpm\":74,\"weight\":67.5,\"link\":1}"))
+        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":168,\"rpm\":2320,\"weight\":67500,\"link\":1}"))
                 .isEqualTo("saved");
 
         mvc.perform(get("/api/sessions/" + sessionId + "/latest").header("Authorization", bearer(ogiToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bpm").value(168))
+                .andExpect(jsonPath("$.rpm").value(2320.0))
+                .andExpect(jsonPath("$.speedKmh").value(org.hamcrest.Matchers.closeTo(12.516, 1e-9)))
+                .andExpect(jsonPath("$.distanceM").value(0.0))
                 .andExpect(jsonPath("$.weightKg").value(67.5));
+
+        mvc.perform(get("/api/iot/overview").header("Authorization", bearer(ogiToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sensors[1].speedKmh").value(org.hamcrest.Matchers.closeTo(12.516, 1e-9)))
+                .andExpect(jsonPath("$.activeSession.distanceM").value(0.0));
 
         mvc.perform(get("/api/iot/control/status").header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
@@ -111,7 +119,7 @@ class IotControlRoomIntegrationTest {
                 .andExpect(jsonPath("$.history[0].command").value("ON"))
                 .andExpect(jsonPath("$.history[0].mode").value("AUTO"));
 
-        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":130,\"rpm\":55,\"weight\":67.5,\"link\":1}"))
+        assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":130,\"rpm\":55,\"weight\":67500,\"link\":1}"))
                 .isEqualTo("saved");
 
         mvc.perform(get("/api/iot/control/status").header("Authorization", bearer(adminToken)))
@@ -132,10 +140,42 @@ class IotControlRoomIntegrationTest {
     }
 
     @Test
+    @Order(5)
+    void mqttWeightIsOptionalAndStoredInKilograms() throws Exception {
+        String auth = bearer(login("ogi@anu.com", "ogi123"));
+        String started = mvc.perform(post("/api/sessions/start").header("Authorization", auth))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        int sessionId = JsonPath.read(started, "$.sessionId");
+        String session = "/api/sessions/" + sessionId;
+
+        assertThat(telemetryService.handlePayload("D,bpm=110,rpm=60,weight=2329")).isEqualTo("saved");
+        mvc.perform(get(session + "/latest").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weightKg").value(2.329));
+
+        assertThat(telemetryService.handlePayload("D,bpm=110,rpm=60,weightKg=67.5")).isEqualTo("saved");
+        mvc.perform(get(session + "/latest").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weightKg").value(67.5));
+
+        int bpm = 110;
+        for (String field : new String[]{"weight=250001", "weight=-1", "weight=0", "weight=error", "weightKg=251", ""}) {
+            bpm++;
+            assertThat(telemetryService.handlePayload("D,bpm=" + bpm + ",rpm=62.5," + field)).isEqualTo("saved");
+            mvc.perform(get(session + "/latest").header("Authorization", auth))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.bpm").value(bpm))
+                    .andExpect(jsonPath("$.rpm").value(62.5))
+                    .andExpect(jsonPath("$.weightKg").doesNotExist());
+        }
+        mvc.perform(post(session + "/stop").header("Authorization", auth)).andExpect(status().isOk());
+    }
+
+    @Test
     @Order(3)
     void sensorPeriodStatsAndRoleScopedReport() throws Exception {
         String ogiToken = login("ogi@anu.com", "ogi123");
-        String sitiToken = login("siti@deliverydash.com", "user123");
+        String naubiToken = login("naubi@anu.com", "naubi123");
         String adminToken = login("admin@deliverydash.com", "admin123");
 
         mvc.perform(get("/api/iot/sensors/weight?days=30").header("Authorization", bearer(ogiToken)))
@@ -155,7 +195,7 @@ class IotControlRoomIntegrationTest {
                 .andExpect(jsonPath("$.recordLimit").value(1))
                 .andExpect(jsonPath("$.recordOffset").value(1));
 
-        mvc.perform(get("/api/iot/report?days=7").header("Authorization", bearer(sitiToken)))
+        mvc.perform(get("/api/iot/report?days=7").header("Authorization", bearer(naubiToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalRows").value(0))
                 .andExpect(jsonPath("$.isAdminView").value(false));
@@ -170,7 +210,7 @@ class IotControlRoomIntegrationTest {
     @Order(4)
     void templateDownloadValidatedImportWithAntiDuplicateAndExport() throws Exception {
         String adminToken = login("admin@deliverydash.com", "admin123");
-        String sitiToken = login("siti@deliverydash.com", "user123");
+        String naubiToken = login("naubi@anu.com", "naubi123");
 
         byte[] templateBytes = mvc.perform(get("/api/iot/data/template").header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())
@@ -201,7 +241,7 @@ class IotControlRoomIntegrationTest {
             r1.createCell(2).setCellValue(112);
             r1.createCell(3).setCellValue("BPM");
             r1.createCell(4).setCellValue(ts1);
-            r1.createCell(5).setCellValue("siti@deliverydash.com");
+            r1.createCell(5).setCellValue("naubi@anu.com");
 
             // Duplikat dalam file
             Row r2 = sheet.createRow(2);
@@ -210,7 +250,7 @@ class IotControlRoomIntegrationTest {
             r2.createCell(2).setCellValue(112);
             r2.createCell(3).setCellValue("BPM");
             r2.createCell(4).setCellValue(ts1);
-            r2.createCell(5).setCellValue("siti@deliverydash.com");
+            r2.createCell(5).setCellValue("naubi@anu.com");
 
             // Nilai tidak valid (BPM > 250)
             Row r3 = sheet.createRow(3);
@@ -219,7 +259,7 @@ class IotControlRoomIntegrationTest {
             r3.createCell(2).setCellValue(999);
             r3.createCell(3).setCellValue("BPM");
             r3.createCell(4).setCellValue(ts2);
-            r3.createCell(5).setCellValue("siti@deliverydash.com");
+            r3.createCell(5).setCellValue("naubi@anu.com");
 
             // Weight valid
             Row r4 = sheet.createRow(4);
@@ -228,7 +268,7 @@ class IotControlRoomIntegrationTest {
             r4.createCell(2).setCellValue(54.5);
             r4.createCell(3).setCellValue("kg");
             r4.createCell(4).setCellValue(ts2);
-            r4.createCell(5).setCellValue("siti@deliverydash.com");
+            r4.createCell(5).setCellValue("naubi@anu.com");
 
             wb.write(out);
             uploadBytes = out.toByteArray();
@@ -252,18 +292,18 @@ class IotControlRoomIntegrationTest {
                 .andExpect(jsonPath("$.importedCount").value(0))
                 .andExpect(jsonPath("$.duplicateCount").value(3));
 
-        // Siti melihat data hasil IMPORT miliknya sendiri
-        mvc.perform(get("/api/iot/sensors/bpm?days=7&source=IMPORT").header("Authorization", bearer(sitiToken)))
+        // Naubi melihat data hasil IMPORT miliknya sendiri
+        mvc.perform(get("/api/iot/sensors/bpm?days=7&source=IMPORT").header("Authorization", bearer(naubiToken)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stats.importCount").value(1))
                 .andExpect(jsonPath("$.stats.liveCount").value(0))
                 .andExpect(jsonPath("$.latestValue").value(112.0));
 
         // Export CSV & XLSX
-        String csv = mvc.perform(get("/api/iot/data/export?format=csv&days=7").header("Authorization", bearer(sitiToken)))
+        String csv = mvc.perform(get("/api/iot/data/export?format=csv&days=7").header("Authorization", bearer(naubiToken)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(csv).contains("IMPORT").contains("Siti Aminah").contains("112.0");
+        assertThat(csv).contains("IMPORT").contains("Naubi").contains("112.0");
 
         byte[] xlsxExport = mvc.perform(get("/api/iot/data/export?format=xlsx&days=7").header("Authorization", bearer(adminToken)))
                 .andExpect(status().isOk())

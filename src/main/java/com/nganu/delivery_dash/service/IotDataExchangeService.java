@@ -85,7 +85,7 @@ public class IotDataExchangeService {
                     {"Kolom", "Ketentuan Pengisian"},
                     {"device_id", "Identitas perangkat sensor (maks 50 karakter), contoh: ESP32-BIKE-01"},
                     {"sensor_type", "Wajib salah satu: bpm, rpm, atau weight"},
-                    {"value", "Nilai numerik valid (bpm: 1-250, rpm: 0-1000, weight: 0.5-250)"},
+                    {"value", "Nilai numerik valid (bpm: 1-250, rpm: 0-23200, weight: 0.5-250)"},
                     {"unit", "Satuan: BPM (untuk bpm), RPM (untuk rpm), kg (untuk weight)"},
                     {"recorded_at", "Format waktu: yyyy-MM-dd HH:mm:ss (contoh: 2026-11-27 10:15:00) atau tanggal Excel"},
                     {"user_email", "Opsional. Email akun terdaftar agar data terhubung ke user tertentu"},
@@ -433,7 +433,7 @@ public class IotDataExchangeService {
                 if (value < 1 || value > 250) throw new IllegalArgumentException("Nilai BPM harus antara 1 - 250");
             }
             case "rpm" -> {
-                if (value < 0 || value > 1000) throw new IllegalArgumentException("Nilai RPM harus antara 0 - 1000");
+                if (value < 0 || value > RollerMotion.MAX_ROLLER_RPM) throw new IllegalArgumentException("Nilai RPM harus antara 0 - 23200");
             }
             case "weight" -> {
                 if (value < 0.5 || value > 250) throw new IllegalArgumentException("Nilai Weight harus antara 0.5 - 250 kg");

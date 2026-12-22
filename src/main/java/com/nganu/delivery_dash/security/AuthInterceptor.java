@@ -25,12 +25,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return true; // preflight CORS
         }
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        String token = header != null && header.startsWith("Bearer ") ? header.substring(7).trim() : null;
-
-        AuthPrincipal principal = tokenService.verify(token)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "Sesi login tidak valid atau kedaluwarsa. Silakan login ulang."));
+        AuthPrincipal principal = tokenService.requireBearer(request.getHeader(HttpHeaders.AUTHORIZATION));
 
         String uri = request.getRequestURI();
         boolean adminOnly = uri.startsWith("/api/admin/")

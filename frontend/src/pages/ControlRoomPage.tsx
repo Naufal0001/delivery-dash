@@ -6,7 +6,7 @@ import { MiniSparkline } from '../components/charts/MiniSparkline'
 import { fetchAdminUsersApi, forceStopSessionApi } from '../services/adminService'
 import { fetchIotOverviewApi } from '../services/iotService'
 import type { IotAlert, IotOverview, OverviewSensorPanel, ServerProfile, UserRole } from '../types'
-import { formatNumber, formatSessionDate, formatStopwatch, rpmToKmh } from '../utils/formatters'
+import { formatNumber, formatSessionDate, formatStopwatch, formatDistance } from '../utils/formatters'
 
 const POLL_MS = 3000
 
@@ -24,7 +24,7 @@ function getStatusBadge(lang: Language): Record<string, { label: string; cls: st
 function getSensorTileLabel(sensorType: string, fallback: string, lang: Language): string {
   const id = lang === 'id'
   if (sensorType === 'bpm') return id ? 'Detak Jantung (BPM)' : 'Heart Rate (BPM)'
-  if (sensorType === 'rpm') return id ? 'Kecepatan Kayuhan (RPM)' : 'Cadence (RPM)'
+  if (sensorType === 'rpm') return id ? 'Putaran Roller (RPM)' : 'Roller Speed (RPM)'
   if (sensorType === 'weight') return id ? 'Sensor Berat (Weight)' : 'Weight Sensor'
   return fallback
 }
@@ -191,7 +191,7 @@ export function ControlRoomPage({
             <span>{t('Sesi Sepeda', 'Cycling Session')}</span>
             <strong>
               {active
-                ? `#${active.sessionId} • ${active.userName} (${formatStopwatch(elapsedSec)})`
+                ? `#${active.sessionId} • ${active.userName} (${formatStopwatch(elapsedSec)}) • ${t("Jarak", "Distance")} ${formatDistance(active.distanceM)}`
                 : t('Siaga / Tersedia', 'Standby / Available')}
             </strong>
           </div>
@@ -426,8 +426,8 @@ function SensorMonitorTile({ panel }: { panel: OverviewSensorPanel }) {
           <strong>{panel.latestValue !== null ? formatNumber(panel.latestValue) : '--'}</strong>
           <span>{panel.unit}</span>
         </div>
-        {panel.sensorType === 'rpm' && panel.latestValue !== null && (
-          <span className="subtle-chip">≈ {rpmToKmh(panel.latestValue).toFixed(1)} km/h</span>
+        {panel.sensorType === 'rpm' && panel.speedKmh != null && (
+          <span className="subtle-chip">≈ {panel.speedKmh.toFixed(1)} km/h</span>
         )}
         {panel.threshold !== null && (
           <span className="subtle-chip">

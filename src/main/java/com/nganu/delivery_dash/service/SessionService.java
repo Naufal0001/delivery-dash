@@ -8,6 +8,8 @@ import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.repository.DeliveryHistoryRepository;
 import com.nganu.delivery_dash.repository.SensorLogRepository;
 import com.nganu.delivery_dash.repository.SensorLogRepository.SensorStats;
+import com.nganu.delivery_dash.repository.SensorLogRepository.RpmSample;
+import org.springframework.data.domain.PageRequest;
 import com.nganu.delivery_dash.repository.SessionRepository;
 import com.nganu.delivery_dash.security.AuthPrincipal;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +37,7 @@ import java.util.Optional;
  *  - sesi aktif milik user LAIN & masih segar -> 409 Conflict (TIDAK menimpa)
  *  - sesi aktif milik user lain & basi        -> ditandai "abandoned" (statistik tetap dihitung), lalu sesi baru
  *
- * "Basi" = tidak ada pembacaan valid (bpm terbaca & link Slave hidup) selama session.stale-minutes
+ * "Basi" = tidak ada pembacaan valid (BPM valid atau roller bergerak) selama session.stale-minutes
  * (default 30 menit); jika belum ada pembacaan valid sama sekali, dihitung dari startTime.
  *
  * startSession sengaja TIDAK @Transactional: synchronized + transaksi Spring melepas lock sebelum commit,
@@ -57,21 +60,60 @@ public class SessionService {
     private final SensorLogRepository sensorLogRepository;
     private final DeliveryHistoryRepository deliveryHistoryRepository;
     private final CalorieService calorieService;
+    private final SensorPreview preview;
     private final SystemLogService systemLogService;
     private final TelemetryService telemetryService;
 
     @Value("${session.stale-minutes:30}")
     private long staleMinutes;
 
-    /** Keliling roda (meter) untuk estimasi jarak & kecepatan dari RPM. */
-    @Value("${session.wheel-circumference-m:2.1}")
-    private double wheelCircumferenceM;
+    private final RollerMotion motion;
+
+    // MQTT writes serially. Keep only the last sample and distance for the single bike.
+    // On restart or session change, replay committed samples in bounded batches.
+    private Long trackedSession;
+    private RpmSample lastRpm;
+    private double meters;
+
+    private synchronized double distance(Long sessionId) {
+        if (!sessionId.equals(trackedSession)) {
+            trackedSession = sessionId;
+            lastRpm = null;
+            meters = 0;
+        }
+        var page = PageRequest.of(0, 512);
+        List<RpmSample> batch;
+        do {
+            batch = sensorLogRepository.rpmSamples(sessionId, lastRpm == null ? 0 : lastRpm.id(), page);
+            for (var sample : batch) {
+                meters += motion.metersBetween(lastRpm, sample);
+                lastRpm = sample;
+            }
+        } while (batch.size() == page.getPageSize());
+        return meters;
+    }
 
     public record StartResult(Session session, boolean resumed) {}
+
+    public synchronized SensorPreview.Snapshot preview(Long userId) {
+        if (findCurrentActive().isPresent()) return SensorPreview.Snapshot.busy();
+        return preview.read("USER:" + userId, LocalDateTime.now());
+    }
+
+    public synchronized SensorPreview.Snapshot monitor(AuthPrincipal me) {
+        Session current = findCurrentActive().orElse(null);
+        if (current == null) return preview.read(me.role() + ":" + me.id(), LocalDateTime.now());
+        if (!me.isAdmin() && !current.getUser().getUserId().equals(me.id())) return SensorPreview.Snapshot.busy();
+        return preview.readSession(current.getSessionId(), current.getStartTime(), LocalDateTime.now());
+    }
 
     // ------------------------------------------------------------------ MULAI
 
     public synchronized StartResult startSession(User user, String source) {
+        if (RfidScanService.normalize(user.getRfidUid()) == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Akun Anda belum terhubung dengan kartu RFID. Hubungi admin untuk mendaftarkan kartu.");
+        }
         List<Session> actives = sessionRepository.findActiveWithUser();   // terbaru lebih dulu
         Session holder = null;
         for (Session s : actives) {
@@ -99,9 +141,11 @@ public class SessionService {
                 .user(user)
                 .status(ACTIVE)
                 .weightKg(user.getWeightKg())
-                .startTime(LocalDateTime.now())
+                // Hindari pembulatan waktu mulai ke atas saat disimpan di database.
+                .startTime(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS))
                 .build());
         telemetryService.invalidateSessionCache();
+        preview.readSession(created.getSessionId(), created.getStartTime(), LocalDateTime.now());
         log.info("[session] {} login user={} -> sesi baru {}", source, user.getUserId(), created.getSessionId());
         return new StartResult(created, false);
     }
@@ -189,7 +233,7 @@ public class SessionService {
         Double avgRpm = st == null || st.getAvgRpm() == null ? null : round1(st.getAvgRpm());
         Double avgWeight = st == null || st.getAvgWeightKg() == null ? null : round1(st.getAvgWeightKg());
         Double maxWeight = st == null || st.getMaxWeightKg() == null ? null : round1(st.getMaxWeightKg());
-        double distanceM = round1((avgRpm == null ? 0 : avgRpm) * wheelCircumferenceM * durationSec / 60.0);
+        double distanceM = distance(s.getSessionId());
 
         SessionSummaryResponse summary = SessionSummaryResponse.from(s);
         summary.setDurationSec(durationSec);
@@ -200,7 +244,7 @@ public class SessionService {
         summary.setMaxRpm(st == null ? null : st.getMaxRpm());
         summary.setAvgWeightKg(avgWeight);
         summary.setMaxWeightKg(maxWeight);
-        summary.setCaloriesKcal(calorieService.estimate(s.getUser(), s.getWeightKg(), avgBpm, avgRpm, durationSec));
+        summary.setCaloriesKcal(calorieService.estimate(s.getUser(), s.getWeightKg(), avgBpm, motion.wheelRpm(avgRpm), durationSec));
         return summary;
     }
 
@@ -212,29 +256,24 @@ public class SessionService {
         Double avgBpm = st == null || st.getAvgBpm() == null ? null : round1(st.getAvgBpm());
         Double avgRpm = st == null || st.getAvgRpm() == null ? null : round1(st.getAvgRpm());
 
-        double calories = calorieService.estimate(session.getUser(), session.getWeightKg(), avgBpm, avgRpm, durationSec);
+        double calories = calorieService.estimate(session.getUser(), session.getWeightKg(), avgBpm, motion.wheelRpm(avgRpm), durationSec);
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("sessionId", sessionId);
         response.put("status", session.getStatus());
-        response.put("totalPoints", sensorLogRepository.countBySession_SessionId(sessionId));
+        response.put("totalPoints", st.getTotalPoints());
         response.put("caloriesKcal", calories);
         response.put("caloriesPerMinute", durationSec > 0 ? round1(calories / (durationSec / 60.0)) : 0.0);
         response.put("elapsedSec", durationSec);
         response.put("avgBpm", avgBpm);
         response.put("avgRpm", avgRpm);
-        sensorLogRepository.findFirstBySession_SessionIdOrderByRecordedAtDescLogIdDesc(sessionId)
-                .ifPresentOrElse(latest -> {
-                    response.put("bpm", latest.getBpm());
-                    response.put("rpm", latest.getRpm());
-                    response.put("weightKg", latest.getWeightKg());
-                    response.put("recordedAt", latest.getRecordedAt());
-                }, () -> {
-                    response.put("bpm", null);
-                    response.put("rpm", null);
-                    response.put("weightKg", null);
-                    response.put("recordedAt", null);
-                });
+        var latest = preview.latest(sessionId, LocalDateTime.now());
+        response.put("rpm", latest.rpm());
+        response.put("speedKmh", latest.speedKmh());
+        response.put("distanceM", ACTIVE.equals(session.getStatus()) ? Double.valueOf(distance(sessionId)) : session.getDistanceM());
+        response.put("bpm", latest.bpm());
+        response.put("weightKg", latest.weightKg());
+        response.put("recordedAt", st.getRecordedAt());
         return response;
     }
 
@@ -269,12 +308,11 @@ public class SessionService {
         if (overwrite || s.getMaxRpm() == null) s.setMaxRpm(st == null ? null : st.getMaxRpm());
         if (overwrite || s.getAvgWeightKg() == null) s.setAvgWeightKg(avgWeight);
         if (overwrite || s.getMaxWeightKg() == null) s.setMaxWeightKg(maxWeight);
-        if (overwrite || s.getDistanceM() == null || s.getDistanceM() == 0) {
-            double rpm = s.getAvgRpm() == null ? 0 : s.getAvgRpm();
-            s.setDistanceM(round1(rpm * wheelCircumferenceM * durationSec / 60.0));
+        if (overwrite || s.getDistanceM() == null || s.getDistanceM() <= 0) {
+            s.setDistanceM(distance(s.getSessionId()));
         }
         if (overwrite || s.getCaloriesKcal() == null) {
-            s.setCaloriesKcal(calorieService.estimate(s.getUser(), s.getWeightKg(), s.getAvgBpm(), s.getAvgRpm(), durationSec));
+            s.setCaloriesKcal(calorieService.estimate(s.getUser(), s.getWeightKg(), s.getAvgBpm(), motion.wheelRpm(s.getAvgRpm()), durationSec));
         }
     }
 
@@ -284,7 +322,7 @@ public class SessionService {
     }
 
     private LocalDateTime lastActivity(Session s) {
-        return sensorLogRepository.findLastValidAt(s.getSessionId()).orElse(s.getStartTime());
+        return sensorLogRepository.findLastActivityAt(s.getSessionId()).orElse(s.getStartTime());
     }
 
     /** Sesi basi ditutup otomatis; durasi dihitung sampai pembacaan valid terakhir. */

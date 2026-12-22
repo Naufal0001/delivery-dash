@@ -1,30 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLanguage, type Language } from "../i18n/LanguageContext";
-import { Icon } from "../components/Icon";
-import { fetchSensorDetailApi } from "../services/iotService";
-import type { SensorDetailResponse, SensorType } from "../types";
-import { formatClock } from "../utils/formatters";
-
-const POLL_MS = 2000;
-const REALTIME_RECORDS = 40;
+import { defaultHighRpm, rollerRange } from "../utils/roller"
+import { useSensorMonitor } from "../hooks/useSensorMonitor"
+import { useLanguage, type Language } from "../i18n/LanguageContext"
+import { Icon } from "../components/Icon"
+import type { SensorType } from "../types"
+import { formatClock } from "../utils/formatters"
 
 type SensorMeta = {
-  type: SensorType;
-  icon: "heart" | "activity" | "weight";
-  unit: string;
-  decimals: number;
-  yStep: number;
-  yMinMax: number;
-  defaultThreshold: number;
-  title: (lang: Language) => string;
+  type: SensorType
+  icon: "heart" | "activity" | "weight"
+  unit: string
+  decimals: number
+  yStep: number
+  yMinMax: number
+  defaultThreshold: number
+  title: (lang: Language) => string
   getRange: (
     value: number,
     threshold: number,
     lang: Language,
-  ) => { cls: string; label: string };
-};
-
-const ZERO_SERIES = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  ) => { cls: string; label: string }
+}
 
 const SENSORS: SensorMeta[] = [
   {
@@ -37,12 +32,21 @@ const SENSORS: SensorMeta[] = [
     defaultThreshold: 170,
     title: (lang) => (lang === "id" ? "DETAK JANTUNG" : "HEART RATE"),
     getRange: (value, threshold, lang) => {
-      const id = lang === "id";
+      const id = lang === "id"
       if (value >= threshold)
-        return { cls: "bpm-range-pill--danger", label: id ? "Melebihi Batas" : "High Range" };
+        return {
+          cls: "bpm-range-pill--danger",
+          label: id ? "Melebihi Batas" : "High Range",
+        }
       if (value >= Math.round(threshold * 0.85))
-        return { cls: "bpm-range-pill--warn", label: id ? "Waspada" : "Elevated" };
-      return { cls: "bpm-range-pill--ok", label: id ? "Rentang Normal" : "Normal Range" };
+        return {
+          cls: "bpm-range-pill--warn",
+          label: id ? "Waspada" : "Elevated",
+        }
+      return {
+        cls: "bpm-range-pill--ok",
+        label: id ? "Rentang Normal" : "Normal Range",
+      }
     },
   },
   {
@@ -52,16 +56,9 @@ const SENSORS: SensorMeta[] = [
     decimals: 0,
     yStep: 40,
     yMinMax: 120,
-    defaultThreshold: 110,
-    title: (lang) => (lang === "id" ? "KECEPATAN (RPM)" : "SPEED (RPM)"),
-    getRange: (value, threshold, lang) => {
-      const id = lang === "id";
-      if (value >= threshold)
-        return { cls: "bpm-range-pill--warn", label: id ? "Kayuhan Tinggi" : "High Speed" };
-      if (value < 30)
-        return { cls: "bpm-range-pill--warn", label: id ? "Kayuhan Pelan" : "Low Pace" };
-      return { cls: "bpm-range-pill--ok", label: id ? "Kecepatan Optimal" : "Optimal Speed" };
-    },
+    defaultThreshold: defaultHighRpm,
+    title: (lang) => (lang === "id" ? "PUTARAN ROLLER (RPM)" : "ROLLER RPM"),
+    getRange: rollerRange,
   },
   {
     type: "weight",
@@ -73,41 +70,52 @@ const SENSORS: SensorMeta[] = [
     defaultThreshold: 120,
     title: (lang) => (lang === "id" ? "BERAT BADAN" : "WEIGHT"),
     getRange: (value, threshold, lang) => {
-      const id = lang === "id";
+      const id = lang === "id"
       if (value >= threshold)
-        return { cls: "bpm-range-pill--danger", label: id ? "Melebihi Batas" : "Over Limit" };
+        return {
+          cls: "bpm-range-pill--danger",
+          label: id ? "Melebihi Batas" : "Over Limit",
+        }
       if (value >= Math.round(threshold * 0.85))
-        return { cls: "bpm-range-pill--warn", label: id ? "Mendekati Batas" : "Near Limit" };
-      return { cls: "bpm-range-pill--ok", label: id ? "Beban Normal" : "Normal Load" };
+        return {
+          cls: "bpm-range-pill--warn",
+          label: id ? "Mendekati Batas" : "Near Limit",
+        }
+      return {
+        cls: "bpm-range-pill--ok",
+        label: id ? "Beban Normal" : "Normal Load",
+      }
     },
   },
-];
+]
 
-function fmtVal(value: number, decimals: number): string {
-  return decimals > 0 ? value.toFixed(decimals) : String(Math.round(value));
+function fmtVal(value: number | null, decimals: number): string {
+  if (value == null) return "--"
+  return decimals > 0 ? value.toFixed(decimals) : String(Math.round(value))
 }
 
 function buildSmoothPath(coords: Array<{ x: number; y: number }>): string {
-  if (coords.length === 0) return "";
+  if (coords.length === 0) return ""
   if (coords.length === 1)
-    return `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
-  let d = `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+    return `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`
+  let d = `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`
   for (let i = 0; i < coords.length - 1; i++) {
-    const p0 = coords[Math.max(0, i - 1)];
-    const p1 = coords[i];
-    const p2 = coords[i + 1];
-    const p3 = coords[Math.min(coords.length - 1, i + 2)];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    const p0 = coords[Math.max(0, i - 1)]
+    const p1 = coords[i]
+    const p2 = coords[i + 1]
+    const p3 = coords[Math.min(coords.length - 1, i + 2)]
+    const cp1x = p1.x + (p2.x - p0.x) / 6
+    const cp1y = p1.y + (p2.y - p0.y) / 6
+    const cp2x = p2.x - (p3.x - p1.x) / 6
+    const cp2y = p2.y - (p3.y - p1.y) / 6
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`
   }
-  return d;
+  return d
 }
 
 function CompactLiveChart({
   values,
+  labels,
   latestValue,
   unit,
   decimals,
@@ -115,59 +123,60 @@ function CompactLiveChart({
   yMinMax,
   gradientId,
 }: {
-  values: number[];
-  latestValue: number;
-  unit: string;
-  decimals: number;
-  yStep: number;
-  yMinMax: number;
-  gradientId: string;
+  values: number[]
+  labels: string[]
+  latestValue: number
+  unit: string
+  decimals: number
+  yStep: number
+  yMinMax: number
+  gradientId: string
 }) {
-  const { t } = useLanguage();
-  const WIDTH = 740;
-  const HEIGHT = 148;
-  const PAD = { top: 24, right: 42, bottom: 22, left: 36 };
-  const innerW = WIDTH - PAD.left - PAD.right;
-  const innerH = HEIGHT - PAD.top - PAD.bottom;
+  const WIDTH = 740
+  const HEIGHT = 148
+  const PAD = { top: 24, right: 42, bottom: 22, left: 36 }
+  const innerW = WIDTH - PAD.left - PAD.right
+  const innerH = HEIGHT - PAD.top - PAD.bottom
 
-  const maxVal = Math.max(yMinMax, ...values);
-  const yMax = Math.ceil(maxVal / yStep) * yStep;
-  const yTicks: number[] = [];
-  for (let v = 0; v <= yMax; v += yStep) yTicks.push(v);
+  const maxVal = Math.max(yMinMax, ...values)
+  const step = yStep * Math.ceil(maxVal / (yStep * 5))
+  const yMax = Math.ceil(maxVal / step) * step
+  const yTicks: number[] = []
+  for (let v = 0; v <= yMax; v += step) yTicks.push(v)
 
   const coords = values.map((v, idx) => {
     const x =
       PAD.left +
-      (values.length === 1 ? innerW : (idx / (values.length - 1)) * innerW);
-    const clamped = Math.max(0, Math.min(yMax, v));
-    const y = PAD.top + innerH - (clamped / yMax) * innerH;
-    return { x, y };
-  });
+      (values.length === 1 ? innerW : (idx / (values.length - 1)) * innerW)
+    const clamped = Math.max(0, Math.min(yMax, v))
+    const y = PAD.top + innerH - (clamped / yMax) * innerH
+    return { x, y }
+  })
 
-  const linePath = buildSmoothPath(coords);
-  const first = coords[0];
-  const last = coords[coords.length - 1];
+  const linePath = buildSmoothPath(coords)
+  const first = coords[0]
+  const last = coords[coords.length - 1]
   const areaPath =
     coords.length > 1
       ? `${linePath} L${last.x.toFixed(1)},${(PAD.top + innerH).toFixed(1)} L${first.x.toFixed(1)},${(PAD.top + innerH).toFixed(1)} Z`
-      : "";
+      : ""
 
-  const pillText = `${fmtVal(latestValue, decimals)} ${unit}`;
-  const pillWidth = Math.max(66, pillText.length * 7.4 + 16);
+  const pillText = `${fmtVal(latestValue, decimals)} ${unit}`
+  const pillWidth = Math.max(66, pillText.length * 7.4 + 16)
   const pillX = last
     ? Math.min(
         WIDTH - pillWidth - 4,
         Math.max(PAD.left, last.x - pillWidth / 2),
       )
-    : WIDTH - pillWidth - 4;
-  const pillY = last ? Math.max(2, last.y - 30) : 6;
+    : WIDTH - pillWidth - 4
+  const pillY = last ? Math.max(2, last.y - 30) : 6
 
   const xLabels = [
-    { x: PAD.left, text: "-30s", bold: false },
-    { x: PAD.left + innerW * 0.33, text: "-20s", bold: false },
-    { x: PAD.left + innerW * 0.66, text: "-10s", bold: false },
-    { x: PAD.left + innerW, text: t("Sekarang", "Now"), bold: true },
-  ];
+    ...(labels.length > 1
+      ? [{ x: PAD.left, text: labels[0], bold: false }]
+      : []),
+    { x: PAD.left + innerW, text: labels[labels.length - 1], bold: true },
+  ]
 
   return (
     <div className="all-sensor-chart-wrap">
@@ -184,7 +193,7 @@ function CompactLiveChart({
         </defs>
 
         {yTicks.map((tick) => {
-          const y = PAD.top + innerH - (tick / yMax) * innerH;
+          const y = PAD.top + innerH - (tick / yMax) * innerH
           return (
             <g key={tick}>
               <line
@@ -203,7 +212,7 @@ function CompactLiveChart({
                 {tick}
               </text>
             </g>
-          );
+          )
         })}
 
         <line
@@ -228,8 +237,21 @@ function CompactLiveChart({
 
         {last && (
           <g>
-            <circle cx={last.x} cy={last.y} fill="#22c55e" fillOpacity="0.22" r="8" />
-            <circle cx={last.x} cy={last.y} fill="#22c55e" r="4.5" stroke="#ffffff" strokeWidth="1.8" />
+            <circle
+              cx={last.x}
+              cy={last.y}
+              fill="#22c55e"
+              fillOpacity="0.22"
+              r="8"
+            />
+            <circle
+              cx={last.x}
+              cy={last.y}
+              fill="#22c55e"
+              r="4.5"
+              stroke="#ffffff"
+              strokeWidth="1.8"
+            />
             <g transform={`translate(${pillX}, ${pillY})`}>
               <rect
                 className="bpm-chart-pill-bg"
@@ -254,14 +276,16 @@ function CompactLiveChart({
         {xLabels.map((lbl, idx) => (
           <text
             className={
-              lbl.bold ? "bpm-chart-axis bpm-chart-axis--bold" : "bpm-chart-axis"
+              lbl.bold
+                ? "bpm-chart-axis bpm-chart-axis--bold"
+                : "bpm-chart-axis"
             }
-            key={lbl.text}
+            key={idx}
             textAnchor={
-              idx === 0
-                ? "start"
-                : idx === xLabels.length - 1
-                  ? "end"
+              idx === xLabels.length - 1
+                ? "end"
+                : idx === 0
+                  ? "start"
                   : "middle"
             }
             x={lbl.x}
@@ -272,89 +296,33 @@ function CompactLiveChart({
         ))}
       </svg>
     </div>
-  );
+  )
 }
 
 export function AllSensorsPage() {
-  const { lang, t } = useLanguage();
-  const [details, setDetails] = useState<
-    Record<SensorType, SensorDetailResponse | null>
-  >({
-    bpm: null,
-    rpm: null,
-    weight: null,
-  });
-
-  const loadAll = useCallback(async () => {
-    const [bpmRes, rpmRes, weightRes] = await Promise.allSettled([
-      fetchSensorDetailApi("bpm", 1, "ALL", null, 0, REALTIME_RECORDS),
-      fetchSensorDetailApi("rpm", 1, "ALL", null, 0, REALTIME_RECORDS),
-      fetchSensorDetailApi("weight", 1, "ALL", null, 0, REALTIME_RECORDS),
-    ]);
-    setDetails((prev) => ({
-      bpm: bpmRes.status === "fulfilled" ? bpmRes.value : prev.bpm,
-      rpm: rpmRes.status === "fulfilled" ? rpmRes.value : prev.rpm,
-      weight: weightRes.status === "fulfilled" ? weightRes.value : prev.weight,
-    }));
-  }, []);
-
-  useEffect(() => {
-    void loadAll();
-    const timer = window.setInterval(() => void loadAll(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [loadAll]);
-
-  const rows = useMemo(() => {
-    return SENSORS.map((meta) => {
-      const detail = details[meta.type];
-      const records = detail?.records ?? [];
-      const hasReal =
-        (detail?.latestValue !== null && detail?.latestValue !== undefined) ||
-        records.length > 0;
-      const values = hasReal
-        ? records.length > 0
-          ? [...records].reverse().slice(-30).map((r) => r.value)
-          : [detail!.latestValue!]
-        : ZERO_SERIES;
-      const latest = hasReal
-        ? detail?.latestValue !== null && detail?.latestValue !== undefined
-          ? detail.latestValue
-          : values[values.length - 1]
-        : 0;
-      const avg = hasReal
-        ? values.reduce((a, b) => a + b, 0) / (values.length || 1)
-        : 0;
-      const min = hasReal ? Math.min(...values) : 0;
-      const max = hasReal ? Math.max(...values) : 0;
-      const threshold = detail?.threshold ?? meta.defaultThreshold;
-      const range = hasReal
-        ? meta.getRange(latest, threshold, lang)
-        : {
-            cls: "bpm-range-pill--neutral",
-            label: t("Belum ada data", "No data"),
-          };
-      const sensorActive =
-        hasReal && detail?.status !== "NO_DATA" && detail?.status !== "IDLE";
-      const updated =
-        hasReal && detail?.lastUpdatedAt
-          ? formatClock(detail.lastUpdatedAt)
-          : t("Belum ada data", "No data");
-      const unit = detail?.unit || meta.unit;
-
-      return {
-        meta,
-        unit,
-        values,
-        latest,
-        avg,
-        min,
-        max,
-        range,
-        sensorActive,
-        updated,
-      };
-    });
-  }, [details, lang, t]);
+  const { lang, t } = useLanguage()
+  const monitor = useSensorMonitor()
+  const rows = SENSORS.map((meta) => {
+    const samples = monitor.samples[meta.type]
+    const values = samples.map((point) => point.value)
+    const latest = samples.at(-1)?.value ?? null
+    const threshold = monitor.thresholds[meta.type] ?? meta.defaultThreshold
+    return {
+      meta,
+      values,
+      latest,
+      unit: meta.unit,
+      labels: samples.map((point) => formatClock(point.at)),
+      avg: values.length
+        ? values.reduce((a, b) => a + b, 0) / values.length
+        : null,
+      min: values.length ? Math.min(...values) : null,
+      max: values.length ? Math.max(...values) : null,
+      range: latest == null ? null : meta.getRange(latest, threshold, lang),
+      sensorActive: latest != null,
+      updated: formatClock(samples.at(-1)?.at),
+    }
+  })
 
   return (
     <div className="all-sensors-page">
@@ -367,28 +335,30 @@ export function AllSensorsPage() {
                 <span>{row.meta.title(lang)}</span>
               </span>
               <span
-                className={`all-sensor-status-dot ${row.sensorActive ? "all-sensor-status-dot--active" : ""}`}
+                className={`all-sensor-status-dot ${
+                  row.sensorActive ? "all-sensor-status-dot--active" : ""
+                }`}
                 title={
                   row.sensorActive
                     ? t("Sensor Aktif", "Sensor Active")
-                    : t("Sensor Belum Aktif", "Sensor Inactive")
+                    : monitor.message
                 }
               >
                 <i />
-                <span>
-                  {row.sensorActive
-                    ? t("Aktif", "Active")
-                    : t("Belum Aktif", "Inactive")}
-                </span>
+                <span>{monitor.label}</span>
               </span>
             </div>
 
             <div className="all-sensor-row__value">
               <strong>{fmtVal(row.latest, row.meta.decimals)}</strong>
               <span>{row.unit}</span>
-              <span className={`bpm-range-pill all-sensor-pill ${row.range.cls}`}>
-                {row.range.label}
-              </span>
+              {row.range && (
+                <span
+                  className={`bpm-range-pill all-sensor-pill ${row.range.cls}`}
+                >
+                  {row.range.label}
+                </span>
+              )}
             </div>
 
             <div className="all-sensor-row__stats">
@@ -407,17 +377,24 @@ export function AllSensorsPage() {
             </div>
           </div>
 
-          <CompactLiveChart
-            decimals={row.meta.decimals}
-            gradientId={`allSensorFill-${row.meta.type}`}
-            latestValue={row.latest}
-            unit={row.unit}
-            values={row.values}
-            yMinMax={row.meta.yMinMax}
-            yStep={row.meta.yStep}
-          />
+          {row.latest != null ? (
+            <CompactLiveChart
+              labels={row.labels}
+              decimals={row.meta.decimals}
+              gradientId={`allSensorFill-${row.meta.type}`}
+              latestValue={row.latest}
+              unit={row.unit}
+              values={row.values}
+              yMinMax={row.meta.yMinMax}
+              yStep={row.meta.yStep}
+            />
+          ) : (
+            <div role="status" className="all-sensor-chart-wrap sensor-empty">
+              {monitor.message}
+            </div>
+          )}
         </section>
       ))}
     </div>
-  );
+  )
 }

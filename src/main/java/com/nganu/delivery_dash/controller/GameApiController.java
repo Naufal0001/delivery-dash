@@ -8,12 +8,18 @@ import com.nganu.delivery_dash.dto.response.ApiResponse;
 import com.nganu.delivery_dash.dto.response.AuthResponse;
 import com.nganu.delivery_dash.dto.response.RfidScanResponse;
 import com.nganu.delivery_dash.service.GameApiService;
+import com.nganu.delivery_dash.security.TokenService;
 import com.nganu.delivery_dash.service.RfidScanService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/game")
@@ -21,14 +27,24 @@ import java.util.Map;
 public class GameApiController {
 
     private final GameApiService gameApiService;
+    private final TokenService tokenService;
     private final RfidScanService rfidScanService;
 
-    // 1. Endpoint Autentikasi RFID (langsung dengan UID - tetap dipertahankan)
+    @Value("${game.reader-key:}")
+    private String readerKey;
+
     // POST http://localhost:8080/api/game/auth
     @PostMapping("/auth")
     public ResponseEntity<AuthResponse> authRfid(
-            @Valid @RequestBody RfidAuthRequest request) { // Tambahkan @Valid
-        AuthResponse response = gameApiService.authenticateAndStartSession(request);
+            @Valid @RequestBody RfidAuthRequest request,
+            @RequestHeader(value = "X-Reader-Key", required = false) String key,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (authorization == null && (readerKey.isBlank() || key == null || !MessageDigest.isEqual(
+                readerKey.getBytes(StandardCharsets.UTF_8), key.getBytes(StandardCharsets.UTF_8)))) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token atau kunci reader diperlukan");
+        }
+        var principal = authorization == null ? null : tokenService.requireBearer(authorization);
+        AuthResponse response = gameApiService.authenticateAndStartSession(request, principal);
         return ResponseEntity.ok(response);
     }
 

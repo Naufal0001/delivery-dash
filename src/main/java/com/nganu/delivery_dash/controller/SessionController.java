@@ -9,6 +9,9 @@ import com.nganu.delivery_dash.repository.UserRepository;
 import com.nganu.delivery_dash.security.AuthPrincipal;
 import com.nganu.delivery_dash.service.GameApiService;
 import com.nganu.delivery_dash.service.SessionService;
+import com.nganu.delivery_dash.service.SensorPreview;
+import com.nganu.delivery_dash.service.RollerMotion;
+import com.nganu.delivery_dash.service.ControlService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -36,7 +39,24 @@ public class SessionController {
     private final SessionRepository sessionRepository;
     private final UserRepository userRepository;
     private final SessionService sessionService;
+    private final RollerMotion motion;
     private final GameApiService gameApiService;
+    private final ControlService controlService;
+
+    @GetMapping("/monitor")
+    public Map<String, Object> monitor(AuthPrincipal me) {
+        if (!me.isUser() && !me.isAdmin()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var settings = controlService.getOrCreateSetting();
+        return Map.of("snapshot", sessionService.monitor(me),
+                "rpmThreshold", motion.highRpmThreshold(),
+                "bpmThreshold", settings.getBpmThreshold(), "maxWeightKg", settings.getMaxWeightKg());
+    }
+
+    @GetMapping("/preview")
+    public SensorPreview.Snapshot preview(AuthPrincipal me) {
+        if (!me.isUser()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return sessionService.preview(me.id());
+    }
 
     // Tanpa @Transactional: kunci di SessionService harus dilepas SETELAH data commit
     @PostMapping("/start")

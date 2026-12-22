@@ -68,6 +68,12 @@ class MqttPayloadParserTest {
         ReflectionTestUtils.setField(listener, "topicControlAck", "itenas/d11/deliverydash/control/ack");
         ReflectionTestUtils.setField(listener, "rfidField", "rfidUid");
         ReflectionTestUtils.setField(listener, "rfidSecret", "");
+        ReflectionTestUtils.setField(listener, "topicRfid", "bike/rfid");
+        var replay = new MqttMessage("D,rfid=A1B2C3D4".getBytes(StandardCharsets.UTF_8));
+        replay.setRetained(true);
+        listener.messageArrived("bike/rfid", replay);
+        listener.messageArrived("itenas/d11/deliverydash/telemetry", replay);
+        assertThat(rfidScanService.latestForLogin(0)).isEmpty();
 
         listener.messageArrived("itenas/d11/deliverydash/telemetry",
                 new MqttMessage("D,v=1,pot=0,bpm=0,link=0,rfid=0,session=1,rpm=0,weight=0"

@@ -88,42 +88,6 @@ function toActive(session: {
   };
 }
 
-function resolvePageTitle(pathname: string, isAdmin: boolean, lang: Language): string {
-  const id = lang === "id";
-  switch (pathname) {
-    case "/dashboard":
-      return isAdmin ? (id ? "Ruang Kontrol IoT" : "IoT Control Room") : "Dashboard";
-    case "/sensor/bpm":
-      return id ? "Monitoring Sensor BPM" : "BPM Sensor Monitoring";
-    case "/sensor/rpm":
-      return id ? "Monitoring Sensor RPM" : "RPM Sensor Monitoring";
-    case "/sensor/weight":
-      return id ? "Monitoring Sensor Berat" : "Weight Sensor Monitoring";
-    case "/sensor/all":
-      return id ? "Semua Sensor" : "All Sensors";
-    case "/control":
-      return id ? "Kontrol Buzzer" : "Buzzer Control";
-    case "/report":
-      return isAdmin
-        ? id
-          ? "Laporan & Pengolahan Data"
-          : "Data Reports & Processing"
-        : id
-          ? "Laporan Data Pribadi"
-          : "Personal Data Report";
-    case "/admin":
-      return id ? "Panel Admin" : "Admin Panel";
-    case "/history":
-      return id ? "Riwayat Aktivitas" : "Activity History";
-    case "/calculator":
-      return id ? "Kalkulator Kalori" : "Calorie Calculator";
-    case "/profile":
-      return id ? "Profil Saya" : "My Profile";
-    default:
-      return id ? "Ruang Kontrol IoT" : "IoT Control Room";
-  }
-}
-
 function AppShell() {
   const { lang } = useLanguage();
   const location = useLocation();
@@ -165,17 +129,17 @@ function AppShell() {
     setSessions([]);
     setAlerts([]);
     setMqttStatus({ connected: false, enabled: true });
-  }, []);
+    navigate("/login", { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
     const onUnauthorized = () => {
       handleLogout();
       setNotice("Sesi login berakhir. Silakan login kembali.");
-      navigate("/login", { replace: true });
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-  }, [handleLogout, navigate]);
+  }, [handleLogout]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -400,7 +364,6 @@ function AppShell() {
   }
 
   const isAdmin = authUser.role === "ADMIN";
-  const pageTitle = resolvePageTitle(location.pathname, isAdmin, lang);
 
   return (
     <div className="app-shell">
@@ -418,7 +381,7 @@ function AppShell() {
           onProfile={!isAdmin ? () => navigate("/profile") : undefined}
           profilePhoto={profile.photo}
           role={authUser.role}
-          title={pageSeo.pageTitle || pageTitle}
+          title={pageSeo.pageTitle}
         />
         <main>
           {notice && (
@@ -461,19 +424,19 @@ function AppShell() {
             />
             <Route
               element={
-                <SensorMonitorPage role={authUser.role} sensorType="bpm" />
+                <SensorMonitorPage key="bpm" sensorType="bpm" />
               }
               path="/sensor/bpm"
             />
             <Route
               element={
-                <SensorMonitorPage role={authUser.role} sensorType="rpm" />
+                <SensorMonitorPage key="rpm" sensorType="rpm" />
               }
               path="/sensor/rpm"
             />
             <Route
               element={
-                <SensorMonitorPage role={authUser.role} sensorType="weight" />
+                <SensorMonitorPage key="weight" sensorType="weight" />
               }
               path="/sensor/weight"
             />

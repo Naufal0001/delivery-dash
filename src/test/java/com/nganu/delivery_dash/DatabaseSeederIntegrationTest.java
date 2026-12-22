@@ -39,7 +39,10 @@ class DatabaseSeederIntegrationTest {
         List<User> users = userRepository.findAll();
         assertThat(users).hasSize(3);
         assertThat(users).extracting(User::getEmail)
-                .containsExactlyInAnyOrder("ogi@anu.com", "jodi@deliverydash.com", "siti@deliverydash.com");
+                .containsExactlyInAnyOrder("ogi@anu.com", "jody@anu.com", "naubi@anu.com");
+
+        assertThat(userRepository.findByEmail("jody@anu.com").orElseThrow().getRfidUid()).isEqualTo("D33D8981");
+        assertThat(userRepository.findByEmail("naubi@anu.com").orElseThrow().getRfidUid()).isEqualTo("D3422F52");
 
         User masOgi = userRepository.findByEmail("ogi@anu.com").orElseThrow();
         assertThat(masOgi.getName()).isEqualTo("Mas Ogi");

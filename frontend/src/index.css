@@ -5144,6 +5144,15 @@ main {
   color: var(--subtle);
 }
 
+.sensor-empty {
+  justify-content: center;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+  border: 1px dashed currentColor;
+  border-radius: 12px;
+}
+
 .all-sensor-chart-wrap {
   width: 100%;
   height: 100%;
@@ -5507,6 +5516,8 @@ main {
 }
 
 .dashboard-top__head {
+  flex-wrap: wrap;
+  gap: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;

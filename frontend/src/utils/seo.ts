@@ -109,6 +109,16 @@ export function resolvePageSeo(
         "noindex, nofollow",
         lang,
       );
+    case "/sensor/all":
+      return buildSeo(
+        id ? "Semua Sensor" : "All Sensors",
+        id
+          ? "Pemantauan seluruh sensor IoT (BPM, RPM, dan berat) secara real-time di DeliveryDash."
+          : "Real-time monitoring of all IoT sensors (BPM, RPM, and weight) in DeliveryDash.",
+        "/sensor/all",
+        "noindex, nofollow",
+        lang,
+      );
     case "/control":
       return isAdmin
         ? buildSeo(

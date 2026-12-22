@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Alur end-to-end API dengan database H2: login -> mulai sesi -> telemetri MQTT -> stop -> riwayat.
- * Data awal dari DatabaseSeeder (ogi@anu.com/ogi123, jodi@deliverydash.com/user123, siti@deliverydash.com/user123, admin).
+ * Data awal dari DatabaseSeeder (ogi@anu.com/ogi123, jody@anu.com/jody123, naubi@anu.com/naubi123, admin).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -73,23 +73,81 @@ mvc.perform(get("/api/admin/overview").header("Authorization", bearer(userToken)
 }
 
 @Test
+@Order(2)
+@org.springframework.transaction.annotation.Transactional
+void manualLoginWithoutCardCanViewProfileButCannotPlay() throws Exception {
+    var user = userRepository.findByEmail("ogi@anu.com").orElseThrow();
+    user.setRfidUid(null);
+    userRepository.saveAndFlush(user);
+    String auth = bearer(login("ogi@anu.com", "ogi123"));
+    mvc.perform(get("/api/users/me").header("Authorization", auth))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.rfidUid").doesNotExist());
+    mvc.perform(post("/api/sessions/start").header("Authorization", auth))
+            .andExpect(status().isForbidden());
+    mvc.perform(post("/api/game/auth").header("Authorization", auth)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"rfidUid\":\"D3422F52\"}"))
+            .andExpect(status().isForbidden());
+}
+
+@Test
 @Order(3)
 void fullSessionFlow() throws Exception {
 String ogi = login("ogi@anu.com", "ogi123");
-String siti = login("siti@deliverydash.com", "user123");
+String naubi = login("naubi@anu.com", "naubi123");
 
 // Mulai sesi
-String started = mvc.perform(post("/api/sessions/start").header("Authorization", bearer(ogi)))
+mvc.perform(get("/api/sessions/preview")).andExpect(status().isUnauthorized());
+mvc.perform(get("/api/sessions/preview").header("Authorization", bearer(ogi)))
+        .andExpect(jsonPath("$.status").value("waiting"));
+mvc.perform(get("/api/sessions/monitor")).andExpect(status().isUnauthorized());
+var beforeStart = java.time.LocalDateTime.now();
+assertThat(telemetryService.handlePayload("rpm=2320")).isEqualTo("no active session");
+mvc.perform(get("/api/sessions/preview").header("Authorization", bearer(ogi)))
+        .andExpect(jsonPath("$.status").value("waiting"))
+        .andExpect(jsonPath("$.rpm").value(2320.0));
+telemetryService.handlePayload("bpm=95,weight=65000");
+mvc.perform(get("/api/sessions/preview").header("Authorization", bearer(ogi)))
+        .andExpect(jsonPath("$.status").value("ready"))
+        .andExpect(jsonPath("$.bpm").value(95))
+        .andExpect(jsonPath("$.weightKg").value(65.0))
+        .andExpect(jsonPath("$.speedKmh").value(greaterThan(12.0)));
+mvc.perform(get("/api/sessions/preview").header("Authorization", bearer(naubi)))
+        .andExpect(jsonPath("$.status").value("busy"))
+        .andExpect(jsonPath("$.bpm").doesNotExist());
+
+String profile = mvc.perform(get("/api/users/me").header("Authorization", bearer(ogi)))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+String payload = "{\"rfidUid\":\"" + JsonPath.read(profile, "$.rfidUid") + "\"}";
+mvc.perform(post("/api/game/auth").header("X-Reader-Key", "unconfigured")
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+        .andExpect(status().isUnauthorized());
+mvc.perform(post("/api/game/auth").header("Authorization", "Bearer invalid")
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+        .andExpect(status().isUnauthorized());
+mvc.perform(post("/api/game/auth").header("Authorization", bearer(naubi))
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+        .andExpect(status().isForbidden());
+String started = mvc.perform(post("/api/game/auth").header("Authorization", bearer(ogi))
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startTime").isNotEmpty())
         .andExpect(jsonPath("$.resumed").value(false))
         .andReturn().getResponse().getContentAsString();
 int sessionId = JsonPath.read(started, "$.sessionId");
+assertThat(telemetryService.handlePayload("bpm=95,rpm=2320", beforeStart)).isEqualTo("before session");
+mvc.perform(get("/api/sessions/" + sessionId + "/latest").header("Authorization", bearer(ogi)))
+        .andExpect(jsonPath("$.totalPoints").value(0))
+        .andExpect(jsonPath("$.distanceM").value(0.0));
+mvc.perform(get("/api/sessions/preview").header("Authorization", bearer(ogi)))
+        .andExpect(jsonPath("$.status").value("busy"))
+        .andExpect(jsonPath("$.bpm").doesNotExist());
 
 // Login ulang user yang sama -> melanjutkan; user lain -> 409
 mvc.perform(post("/api/sessions/start").header("Authorization", bearer(ogi)))
         .andExpect(jsonPath("$.resumed").value(true))
         .andExpect(jsonPath("$.sessionId").value(sessionId));
-mvc.perform(post("/api/sessions/start").header("Authorization", bearer(siti)))
+mvc.perform(post("/api/sessions/start").header("Authorization", bearer(naubi)))
         .andExpect(status().isConflict());
 
 // Sesi aktif bisa dipulihkan setelah refresh
@@ -98,9 +156,20 @@ mvc.perform(get("/api/sessions/active").header("Authorization", bearer(ogi)))
         .andExpect(jsonPath("$.session.sessionId").value(sessionId));
 
 // Simulasi data MQTT dari sepeda (BPM, RPM, Weight)
-assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":120,\"rpm\":60,\"weight\":70,\"link\":1}")).isEqualTo("saved");
-assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":130,\"rpm\":70,\"weight\":72,\"link\":1}")).isEqualTo("saved");
+assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":120,\"rpm\":60,\"weight\":70000,\"link\":1}")).isEqualTo("saved");
+assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":130,\"rpm\":70,\"weight\":72000,\"link\":1}")).isEqualTo("saved");
 assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":999}")).startsWith("invalid");
+
+mvc.perform(get("/api/sessions/monitor").header("Authorization", bearer(ogi)))
+        .andExpect(jsonPath("$.rpmThreshold").value(2552.0))
+        .andExpect(jsonPath("$.snapshot.sessionId").value(sessionId))
+        .andExpect(jsonPath("$.snapshot.bpm").value(130))
+        .andExpect(jsonPath("$.snapshot.rpm").value(70.0))
+        .andExpect(jsonPath("$.snapshot.weightKg").value(72.0))
+        .andExpect(jsonPath("$.snapshot.bpmAt").isNotEmpty());
+mvc.perform(get("/api/sessions/monitor").header("Authorization", bearer(naubi)))
+        .andExpect(jsonPath("$.snapshot.status").value("busy"))
+        .andExpect(jsonPath("$.snapshot.bpm").doesNotExist());
 
 // Sesi aktif sudah membawa rekap ketiga sensor
 mvc.perform(get("/api/sessions/active").header("Authorization", bearer(ogi)))
@@ -121,9 +190,9 @@ mvc.perform(get("/api/sessions/" + sessionId + "/latest").header("Authorization"
         .andExpect(jsonPath("$.caloriesKcal").isNumber());
 
 // User lain tidak boleh mengintip / menghentikan sesi orang lain
-mvc.perform(get("/api/sessions/" + sessionId + "/latest").header("Authorization", bearer(siti)))
+mvc.perform(get("/api/sessions/" + sessionId + "/latest").header("Authorization", bearer(naubi)))
         .andExpect(status().isForbidden());
-mvc.perform(post("/api/sessions/" + sessionId + "/stop").header("Authorization", bearer(siti)))
+mvc.perform(post("/api/sessions/" + sessionId + "/stop").header("Authorization", bearer(naubi)))
         .andExpect(status().isForbidden());
 
 // Stop -> statistik dihitung server
@@ -153,16 +222,20 @@ mvc.perform(get("/api/sessions/" + sessionId + "/chart").header("Authorization",
         .andExpect(jsonPath("$.weightData[0]").value(70.0))
         .andExpect(jsonPath("$.weightData[1]").value(72.0));
 
+mvc.perform(get("/api/sessions/monitor").header("Authorization", bearer(naubi)))
+        .andExpect(jsonPath("$.snapshot.status").value("waiting"))
+        .andExpect(jsonPath("$.snapshot.bpm").doesNotExist());
+
 // Setelah sesi selesai, user lain boleh memakai sepeda
-mvc.perform(post("/api/sessions/start").header("Authorization", bearer(siti)))
+mvc.perform(post("/api/sessions/start").header("Authorization", bearer(naubi)))
         .andExpect(status().isOk());
 }
 
 @Test
 @Order(4)
 void unityEndUsesGameSummaryAndFillsMissingStats() throws Exception {
-String siti = login("siti@deliverydash.com", "user123");
-String active = mvc.perform(get("/api/sessions/active").header("Authorization", bearer(siti)))
+String naubi = login("naubi@anu.com", "naubi123");
+String active = mvc.perform(get("/api/sessions/active").header("Authorization", bearer(naubi)))
         .andReturn().getResponse().getContentAsString();
 int sessionId = JsonPath.read(active, "$.session.sessionId");
 
@@ -173,7 +246,7 @@ mvc.perform(post("/api/game/session/" + sessionId + "/end").contentType(MediaTyp
                         """))
         .andExpect(status().isOk());
 
-mvc.perform(get("/api/sessions/history").header("Authorization", bearer(siti)))
+mvc.perform(get("/api/sessions/history").header("Authorization", bearer(naubi)))
         .andExpect(jsonPath("$[0].totalScore").value(250))
         .andExpect(jsonPath("$[0].distanceM").value(1500.0))
         .andExpect(jsonPath("$[0].caloriesKcal").value(greaterThan(0.0)));
@@ -208,20 +281,20 @@ mvc.perform(get("/api/admin/overview").header("Authorization", bearer(admin)))
 
 mvc.perform(get("/api/admin/sessions").header("Authorization", bearer(admin)))
         .andExpect(jsonPath("$", hasSize(2)))
-        .andExpect(jsonPath("$[0].userName").value("Siti Aminah"));
+        .andExpect(jsonPath("$[0].userName").value("Naubi"));
 
 mvc.perform(get("/api/admin/system-logs").header("Authorization", bearer(admin)))
         .andExpect(status().isOk());
 
 // Nonaktifkan user -> tidak bisa login; aktifkan kembali
-int sitiId = userRepository.findByEmail("siti@deliverydash.com").orElseThrow().getUserId().intValue();
-mvc.perform(put("/api/admin/users/" + sitiId + "/active").header("Authorization", bearer(admin))
+int naubiId = userRepository.findByEmail("naubi@anu.com").orElseThrow().getUserId().intValue();
+mvc.perform(put("/api/admin/users/" + naubiId + "/active").header("Authorization", bearer(admin))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"isActive\":false}"))
         .andExpect(jsonPath("$.isActive").value(false));
 mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"siti@deliverydash.com\",\"password\":\"user123\"}"))
+                .content("{\"email\":\"naubi@anu.com\",\"password\":\"naubi123\"}"))
         .andExpect(status().isForbidden());
-mvc.perform(put("/api/admin/users/" + sitiId + "/active").header("Authorization", bearer(admin))
+mvc.perform(put("/api/admin/users/" + naubiId + "/active").header("Authorization", bearer(admin))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"isActive\":true}"))
                 .andExpect(jsonPath("$.isActive").value(true));
     }

@@ -11,6 +11,7 @@ import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.repository.SensorLogRepository;
 import com.nganu.delivery_dash.repository.SessionRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
+import com.nganu.delivery_dash.security.AuthPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -41,8 +42,8 @@ public class GameApiService {
 
         // --- TUGAS 1: AUTENTIKASI RFID ---
         // Tanpa @Transactional: kunci di SessionService harus dilepas SETELAH data commit
-        public AuthResponse authenticateAndStartSession(RfidAuthRequest request) {
-                return startSessionForUid(request.getRfidUid(), "RFID");
+        public AuthResponse authenticateAndStartSession(RfidAuthRequest request, AuthPrincipal principal) {
+                return startSessionForUid(request.getRfidUid(), principal == null ? "RFID" : "WEB", principal);
         }
 
         // --- TUGAS 1A: CLAIM SCAN RFID DARI MQTT (ALUR BACKEND -> UNITY) ---
@@ -50,10 +51,10 @@ public class GameApiService {
                 RfidScanService.Scan scan = rfidScanService.claimForGame(scanId)
                                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                                                 "Scan RFID tidak tersedia, sudah dipakai, atau kedaluwarsa"));
-                return startSessionForUid(scan.uid(), "RFID-GAME");
+                return startSessionForUid(scan.uid(), "RFID-GAME", null);
         }
 
-        private AuthResponse startSessionForUid(String rawUid, String source) {
+        private AuthResponse startSessionForUid(String rawUid, String source, AuthPrincipal principal) {
                 String uid = RfidScanService.normalize(rawUid);
                 if (uid == null) {
                         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "rfidUid tidak valid");
@@ -61,6 +62,9 @@ public class GameApiService {
                 User user = userRepository.findByRfidUid(uid)
                                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                                                 "RFID tidak terdaftar"));
+                if (principal != null && (!principal.isUser() || !principal.id().equals(user.getUserId()))) {
+                        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "RFID tidak sesuai dengan akun Anda");
+                }
                 if (Boolean.FALSE.equals(user.getIsActive())) {
                         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Akun tidak aktif");
                 }
@@ -71,6 +75,7 @@ public class GameApiService {
                                 .userId(user.getUserId())
                                 .name(user.getName())
                                 .sessionId(savedSession.getSessionId())
+                                .startTime(savedSession.getStartTime())
                                 .resumed(result.resumed())
                                 .weightKg(user.getWeightKg())
                                 .maxHr(user.getMaxHr())

@@ -18,7 +18,7 @@ export function HeartRatePanel({
   history: LiveChartPoint[];
 }) {
   const { t } = useLanguage();
-  const hasBpm = active && bpm !== null;
+  const hasBpm = bpm !== null;
 
   return (
     <section

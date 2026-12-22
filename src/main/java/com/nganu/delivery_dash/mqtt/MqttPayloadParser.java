@@ -11,7 +11,7 @@ import java.util.Set;
 /**
  * Parser payload MQTT yang mendukung dua format:
  * 1) JSON object, mis. {@code {"v":1,"bpm":80,"rpm":60,"rfidUid":"A1B2C3D4"}}
- * 2) CSV key=value, mis. {@code D,v=1,pot=0,bpm=80,link=1,rfid=A1B2C3D4,session=1,rpm=60,weight=65}
+ * 2) CSV key=value, mis. {@code D,v=1,pot=0,bpm=80,link=1,rfid=A1B2C3D4,session=1,rpm=60,weight=65000}
  */
 public final class MqttPayloadParser {
 

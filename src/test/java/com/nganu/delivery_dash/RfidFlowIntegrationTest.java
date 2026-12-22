@@ -47,7 +47,7 @@ class RfidFlowIntegrationTest {
     @Test
     void scanCanBeClaimedOnceByRegisteredUser() throws Exception {
         String admin = login("admin@deliverydash.com", "admin123");
-        Long sitiId = userId("siti@deliverydash.com");
+        Long naubiId = userId("naubi@anu.com");
 
         long scanId = rfidScanService.record("A1B2C3D4");
         assertThat(scanId).isPositive();
@@ -65,8 +65,8 @@ class RfidFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rfidUid").value("A1B2C3D4"));
 
-        // Ganti/daftarkan kartu ke Siti.
-        mvc.perform(put("/api/admin/users/" + sitiId + "/rfid")
+        // Ganti/daftarkan kartu ke Naubi.
+        mvc.perform(put("/api/admin/users/" + naubiId + "/rfid")
                         .header("Authorization", bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rfidUid\":\" a1b2c3d4 \"}"))
@@ -79,7 +79,7 @@ class RfidFlowIntegrationTest {
                         .content("{\"scanId\":" + scanId + "}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("USER"))
-                .andExpect(jsonPath("$.email").value("siti@deliverydash.com"))
+                .andExpect(jsonPath("$.email").value("naubi@anu.com"))
                 .andExpect(jsonPath("$.token").isNotEmpty());
 
         mvc.perform(post("/api/auth/rfid/claim").contentType(MediaType.APPLICATION_JSON)
@@ -87,29 +87,29 @@ class RfidFlowIntegrationTest {
                 .andExpect(status().isConflict());
 
         // Bersihkan agar test lain tidak terpengaruh.
-        mvc.perform(delete("/api/admin/users/" + sitiId + "/rfid")
+        mvc.perform(delete("/api/admin/users/" + naubiId + "/rfid")
                         .header("Authorization", bearer(admin)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasRfid").value(false))
                 .andExpect(jsonPath("$.rfidUid").doesNotExist());
 
-        // Kembalikan RFID bawaan Siti agar state konteks bersama tetap bersih.
-        mvc.perform(put("/api/admin/users/" + sitiId + "/rfid")
+        // Kembalikan RFID bawaan Naubi agar state konteks bersama tetap bersih.
+        mvc.perform(put("/api/admin/users/" + naubiId + "/rfid")
                         .header("Authorization", bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"rfidUid\":\"RFID-USER-03\"}"))
+                        .content("{\"rfidUid\":\"D3422F52\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rfidUid").value("RFID-USER-03"))
+                .andExpect(jsonPath("$.rfidUid").value("D3422F52"))
                 .andExpect(jsonPath("$.hasRfid").value(true));
     }
 
     @Test
     void duplicateRfidIsRejectedAndClearWorks() throws Exception {
         String admin = login("admin@deliverydash.com", "admin123");
-        Long sitiId = userId("siti@deliverydash.com");
+        Long naubiId = userId("naubi@anu.com");
         Long ogiId = userId("ogi@anu.com");
 
-        mvc.perform(put("/api/admin/users/" + sitiId + "/rfid")
+        mvc.perform(put("/api/admin/users/" + naubiId + "/rfid")
                         .header("Authorization", bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rfidUid\":\"DEADBEEF\"}"))
@@ -121,17 +121,17 @@ class RfidFlowIntegrationTest {
                         .content("{\"rfidUid\":\"DEADBEEF\"}"))
                 .andExpect(status().isConflict());
 
-        mvc.perform(delete("/api/admin/users/" + sitiId + "/rfid")
+        mvc.perform(delete("/api/admin/users/" + naubiId + "/rfid")
                         .header("Authorization", bearer(admin)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasRfid").value(false));
 
-        mvc.perform(put("/api/admin/users/" + sitiId + "/rfid")
+        mvc.perform(put("/api/admin/users/" + naubiId + "/rfid")
                         .header("Authorization", bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"rfidUid\":\"RFID-USER-03\"}"))
+                        .content("{\"rfidUid\":\"D3422F52\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rfidUid").value("RFID-USER-03"));
+                .andExpect(jsonPath("$.rfidUid").value("D3422F52"));
     }
 
     @Test
