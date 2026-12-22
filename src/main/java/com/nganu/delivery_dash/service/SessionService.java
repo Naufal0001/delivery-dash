@@ -58,6 +58,7 @@ public class SessionService {
     private final DeliveryHistoryRepository deliveryHistoryRepository;
     private final CalorieService calorieService;
     private final SystemLogService systemLogService;
+    private final TelemetryService telemetryService;
 
     @Value("${session.stale-minutes:30}")
     private long staleMinutes;
@@ -83,6 +84,7 @@ public class SessionService {
 
         if (holder != null) {
             if (holder.getUser().getUserId().equals(user.getUserId())) {
+                telemetryService.invalidateSessionCache();
                 log.info("[session] {} login user={} -> melanjutkan sesi {}", source, user.getUserId(), holder.getSessionId());
                 return new StartResult(holder, true);
             }
@@ -99,6 +101,7 @@ public class SessionService {
                 .weightKg(user.getWeightKg())
                 .startTime(LocalDateTime.now())
                 .build());
+        telemetryService.invalidateSessionCache();
         log.info("[session] {} login user={} -> sesi baru {}", source, user.getUserId(), created.getSessionId());
         return new StartResult(created, false);
     }
@@ -125,11 +128,13 @@ public class SessionService {
         if (!caller.isAdmin() && !session.getUser().getUserId().equals(caller.id())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Sesi ini bukan milik Anda");
         }
+        telemetryService.flushSession(sessionId);
         LocalDateTime now = LocalDateTime.now();
         int durationSec = secondsBetween(session.getStartTime(), now);
         applySensorStats(session, durationSec, true);
         session.setStatus(COMPLETED);
         session.setEndTime(now);
+        telemetryService.invalidateSessionCache();
         log.info("[session] sesi {} diakhiri dari WEB ({} dtk, {} kcal)", sessionId, durationSec, session.getCaloriesKcal());
         return sessionRepository.save(session);
     }
@@ -147,9 +152,11 @@ public class SessionService {
         session.setAvgBpm(positiveOrNull(request.getAvgBpm()));
         session.setMaxBpm(positiveOrNull(request.getMaxBpm()));
         session.setCaloriesKcal(positiveOrNull(request.getCaloriesKcal()));
+        telemetryService.flushSession(sessionId);
         applySensorStats(session, request.getDurationSec(), false);   // hanya mengisi yang null
         session.setEndTime(LocalDateTime.now());
         session.setStatus(COMPLETED);
+        telemetryService.invalidateSessionCache();
 
         if (request.getDeliveries() != null && !request.getDeliveries().isEmpty()) {
             List<DeliveryHistory> histories = request.getDeliveries().stream()
@@ -282,6 +289,7 @@ public class SessionService {
 
     /** Sesi basi ditutup otomatis; durasi dihitung sampai pembacaan valid terakhir. */
     private void abandon(Session s, String reason) {
+        telemetryService.flushSession(s.getSessionId());
         LocalDateTime last = lastActivity(s);
         applySensorStats(s, secondsBetween(s.getStartTime(), last), true);
         s.setStatus(ABANDONED);

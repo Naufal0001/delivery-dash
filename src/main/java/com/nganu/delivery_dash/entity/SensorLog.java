@@ -5,7 +5,10 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "sensor_logs")
+@Table(name = "sensor_logs", indexes = {
+        @Index(name = "idx_sensor_logs_recorded_at", columnList = "recorded_at"),
+        @Index(name = "idx_sensor_logs_session_recorded", columnList = "session_id, recorded_at")
+})
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -34,7 +37,7 @@ public class SensorLog {
     @Builder.Default
     private String dataSource = "LIVE"; // LIVE | IMPORT
 
-    @Column(nullable = false, updatable = false)
+    @Column(name = "recorded_at", nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime recordedAt = LocalDateTime.now();
 

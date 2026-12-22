@@ -125,7 +125,7 @@ function resolvePageTitle(pathname: string, isAdmin: boolean, lang: Language): s
 }
 
 function AppShell() {
-  const { lang, t } = useLanguage();
+  const { lang } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const [authUser, setAuthUser] = useState<AuthUser | null>(() =>
@@ -164,8 +164,8 @@ function AppShell() {
     activeSessionRef.current = null;
     setSessions([]);
     setAlerts([]);
-    navigate("/", { replace: true });
-  }, [navigate]);
+    setMqttStatus({ connected: false, enabled: true });
+  }, []);
 
   useEffect(() => {
     const onUnauthorized = () => {
@@ -400,6 +400,7 @@ function AppShell() {
   }
 
   const isAdmin = authUser.role === "ADMIN";
+  const pageTitle = resolvePageTitle(location.pathname, isAdmin, lang);
 
   return (
     <div className="app-shell">
@@ -417,7 +418,7 @@ function AppShell() {
           onProfile={!isAdmin ? () => navigate("/profile") : undefined}
           profilePhoto={profile.photo}
           role={authUser.role}
-          title={pageSeo.pageTitle}
+          title={pageSeo.pageTitle || pageTitle}
         />
         <main>
           {notice && (

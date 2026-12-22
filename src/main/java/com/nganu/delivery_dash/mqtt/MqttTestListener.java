@@ -251,11 +251,16 @@ public class MqttTestListener implements MqttCallbackExtended {
             if ("saved".equals(result)) {
                 savedCount.incrementAndGet();
             }
-            if (!result.equals(lastResult)) {
-                log.info("[telemetry] {}", result);
-                if (result.startsWith("invalid") || result.startsWith("error")) {
-                    systemLogService.record(SystemLogService.TELEMETRY_INVALID, result + " | payload=" + safeText);
+            if (result.startsWith("invalid") || result.startsWith("error") || "no active session".equals(result)) {
+                if (!result.equals(lastResult)) {
+                    log.info("[telemetry] {}", result);
+                    if (result.startsWith("invalid") || result.startsWith("error")) {
+                        systemLogService.record(SystemLogService.TELEMETRY_INVALID, result + " | payload=" + safeText);
+                    }
+                    lastResult = result;
                 }
+            } else if (!result.equals(lastResult)) {
+                log.debug("[telemetry] {}", result);
                 lastResult = result;
             }
         });

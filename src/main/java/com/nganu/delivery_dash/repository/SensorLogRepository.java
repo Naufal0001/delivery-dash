@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -93,4 +94,7 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
     boolean existsDuplicate(@Param("deviceId") String deviceId,
                             @Param("recordedAt") LocalDateTime recordedAt,
                             @Param("sensorType") String sensorType);
+
+    @Transactional
+    long deleteByRecordedAtBefore(LocalDateTime cutoff);
 }

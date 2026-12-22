@@ -13,6 +13,7 @@ import com.nganu.delivery_dash.security.AuthPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.json.JsonParser;
 import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.context.event.EventListener;
@@ -50,6 +51,14 @@ public class ControlService {
     private final ObjectProvider<MqttTestListener> mqttListenerProvider;
     private final JsonParser jsonParser = JsonParserFactory.getJsonParser();
 
+    @Value("${telemetry.cache.setting-ttl-ms:1000}")
+    private long settingCacheTtlMs;
+
+    private volatile SettingSnapshot cachedSetting;
+
+    private record SettingSnapshot(String automationMode, int bpmThreshold, boolean useUserMaxHr,
+                                   boolean autoOffBelowThreshold, String buzzerState, long expiresAtMs) {}
+
     @Transactional
     public ControlSetting getOrCreateSetting() {
         return settingRepository.findById(SINGLETON_ID)
@@ -83,6 +92,7 @@ public class ControlService {
         setting.setUpdatedBy(actorLabel);
 
         ControlSetting saved = settingRepository.save(setting);
+        invalidateSettingCache();
         systemLogService.record(SystemLogService.CONTROL_COMMAND,
                 "Pengaturan kontrol diperbarui oleh " + actorLabel
                         + ": mode=" + mode
@@ -114,18 +124,18 @@ public class ControlService {
         if (bpm == null) {
             return;
         }
-        ControlSetting setting = getOrCreateSetting();
-        if (!MODE_AUTO.equals(setting.getAutomationMode())) {
+        SettingSnapshot setting = currentSettingSnapshot();
+        if (!MODE_AUTO.equals(setting.automationMode())) {
             return;
         }
 
-        int effectiveThreshold = getEffectiveThreshold(setting, rider);
-        if (bpm > effectiveThreshold && !STATE_ON.equals(setting.getBuzzerState())) {
+        int effectiveThreshold = effectiveThreshold(setting, rider);
+        if (bpm > effectiveThreshold && !STATE_ON.equals(setting.buzzerState())) {
             String reason = "BPM (" + bpm + ") melebihi ambang aman (" + effectiveThreshold + " BPM)";
             dispatchBuzzerCommand(STATE_ON, MODE_AUTO, "AUTO_BPM_THRESHOLD", reason);
-        } else if (Boolean.TRUE.equals(setting.getAutoOffBelowThreshold())
+        } else if (setting.autoOffBelowThreshold()
                 && bpm <= effectiveThreshold
-                && STATE_ON.equals(setting.getBuzzerState())) {
+                && STATE_ON.equals(setting.buzzerState())) {
             boolean lastWasAuto = commandLogRepository
                     .findFirstByActuatorOrderByCreatedAtDescCommandIdDesc("buzzer")
                     .map(c -> MODE_AUTO.equals(c.getMode()))
@@ -145,6 +155,42 @@ public class ControlService {
             return activeRider.getMaxHr();
         }
         return setting.getBpmThreshold() != null ? setting.getBpmThreshold() : 170;
+    }
+
+    private int effectiveThreshold(SettingSnapshot setting, User activeRider) {
+        if (setting.useUserMaxHr()
+                && activeRider != null
+                && activeRider.getMaxHr() != null
+                && activeRider.getMaxHr() >= 60) {
+            return activeRider.getMaxHr();
+        }
+        return setting.bpmThreshold();
+    }
+
+    private SettingSnapshot currentSettingSnapshot() {
+        long nowMs = System.currentTimeMillis();
+        if (settingCacheTtlMs > 0) {
+            SettingSnapshot cached = cachedSetting;
+            if (cached != null && cached.expiresAtMs() > nowMs) {
+                return cached;
+            }
+        }
+        ControlSetting s = getOrCreateSetting();
+        SettingSnapshot snapshot = new SettingSnapshot(
+                s.getAutomationMode(),
+                s.getBpmThreshold() != null ? s.getBpmThreshold() : 170,
+                Boolean.TRUE.equals(s.getUseUserMaxHr()),
+                Boolean.TRUE.equals(s.getAutoOffBelowThreshold()),
+                s.getBuzzerState(),
+                nowMs + settingCacheTtlMs);
+        if (settingCacheTtlMs > 0) {
+            cachedSetting = snapshot;
+        }
+        return snapshot;
+    }
+
+    public void invalidateSettingCache() {
+        cachedSetting = null;
     }
 
     @EventListener
@@ -186,6 +232,7 @@ public class ControlService {
                 setting.setUpdatedAt(now);
                 setting.setUpdatedBy("ESP32_ACK");
                 settingRepository.save(setting);
+                invalidateSettingCache();
             }
         } catch (Exception e) {
             log.warn("[control-ack] gagal mem-parse ACK '{}': {}", payload, e.getMessage());
@@ -226,6 +273,7 @@ public class ControlService {
         setting.setUpdatedAt(now);
         setting.setUpdatedBy(truncate(triggerSource, 100));
         settingRepository.save(setting);
+        invalidateSettingCache();
 
         systemLogService.record(
                 MODE_AUTO.equals(mode) ? SystemLogService.CONTROL_AUTO : SystemLogService.CONTROL_COMMAND,

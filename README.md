@@ -71,6 +71,12 @@ Test berjalan memakai H2 in-memory sehingga tidak memerlukan server MySQL yang m
 | `MQTT_RFID_FIELD` | `rfidUid` | Nama field UID di payload JSON |
 | `MQTT_RFID_SECRET` | *(kosong)* | Jika diisi, payload RFID wajib menyertakan `secret` yang sama |
 | `MQTT_QOS_DATA` | `1` | QoS subscription topic telemetry |
+| `TELEMETRY_MIN_INTERVAL_MS` | `2000` | Interval minimum simpan log telemetry per sesi (agregasi: BPM=max, RPM/berat=terakhir). `0` = simpan semua pesan |
+| `TELEMETRY_FLUSH_INTERVAL_MS` | `2000` | Interval pengecekan/flush window yang belum tersimpan |
+| `TELEMETRY_SESSION_CACHE_TTL_MS` | `1000` | Cache singkat lookup sesi aktif per pesan (`0` = nonaktif) |
+| `TELEMETRY_SETTING_CACHE_TTL_MS` | `1000` | Cache singkat setting kontrol untuk evaluasi buzzer (`0` = nonaktif) |
+| `TELEMETRY_RETENTION_DAYS` | `0` | Hapus log sensor lebih tua dari N hari (`0` = nonaktif) |
+| `TELEMETRY_RETENTION_CRON` | `0 0 2 * * *` | Jadwal pembersihan log lama (cron Spring, 6 field) |
 | `RFID_SCAN_TTL_SECONDS` | `60` | Masa berlaku scan untuk di-claim web/admin |
 | `RFID_SCAN_GAME_TTL_SECONDS` | `15` | Masa berlaku scan agar diambil game Unity |
 | `RFID_SCAN_DEBOUNCE_SECONDS` | `3` | UID sama dalam rentang ini diabaikan |
