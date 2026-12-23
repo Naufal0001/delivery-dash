@@ -159,16 +159,20 @@ export function DashboardPage({
       label: t("Berat Badan", "Weight"),
       value: sensors?.weightKg != null
         ? formatNumber(sensors.weightKg)
-        : telemetry?.calorieWeightKg != null
-          ? formatNumber(telemetry.calorieWeightKg)
-          : "-",
+        : profile.weight
+          ? profile.weight
+          : telemetry?.calorieWeightKg != null
+            ? formatNumber(telemetry.calorieWeightKg)
+            : "-",
       unit: "kg",
       icon: "weight",
       detail: sensors?.weightKg != null
         ? t("Langsung dari sensor loadcell", "Live from loadcell sensor")
-        : telemetry?.calorieWeightKg != null
-          ? t("Berat awal sesi", "Starting weight")
-          : t("Menunggu data loadcell", "Waiting for loadcell data"),
+        : profile.weight
+          ? t("Dari profil Anda", "From your profile")
+          : telemetry?.calorieWeightKg != null
+            ? t("Berat awal sesi", "Starting weight")
+            : t("Tambahkan berat di profil", "Add weight in profile"),
     },
     {
       label: t("Kecepatan", "Speed"),
