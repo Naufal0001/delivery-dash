@@ -89,9 +89,11 @@ const SENSORS: SensorMeta[] = [
   },
 ]
 
+const ZERO_SERIES = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
 function fmtVal(value: number | null, decimals: number): string {
-  if (value == null) return "--"
-  return decimals > 0 ? value.toFixed(decimals) : String(Math.round(value))
+  const safe = value ?? 0
+  return decimals > 0 ? safe.toFixed(decimals) : String(Math.round(safe))
 }
 
 function buildSmoothPath(coords: Array<{ x: number; y: number }>): string {
@@ -116,6 +118,7 @@ function buildSmoothPath(coords: Array<{ x: number; y: number }>): string {
 function CompactLiveChart({
   values,
   labels,
+  hasData,
   latestValue,
   unit,
   decimals,
@@ -125,6 +128,7 @@ function CompactLiveChart({
 }: {
   values: number[]
   labels: string[]
+  hasData: boolean
   latestValue: number
   unit: string
   decimals: number
@@ -132,6 +136,7 @@ function CompactLiveChart({
   yMinMax: number
   gradientId: string
 }) {
+  const { t } = useLanguage()
   const WIDTH = 740
   const HEIGHT = 148
   const PAD = { top: 24, right: 42, bottom: 22, left: 36 }
@@ -171,12 +176,19 @@ function CompactLiveChart({
     : WIDTH - pillWidth - 4
   const pillY = last ? Math.max(2, last.y - 30) : 6
 
-  const xLabels = [
-    ...(labels.length > 1
-      ? [{ x: PAD.left, text: labels[0], bold: false }]
-      : []),
-    { x: PAD.left + innerW, text: labels[labels.length - 1], bold: true },
-  ]
+  const xLabels = hasData
+    ? [
+        ...(labels.length > 1
+          ? [{ x: PAD.left, text: labels[0], bold: false }]
+          : []),
+        { x: PAD.left + innerW, text: labels[labels.length - 1], bold: true },
+      ]
+    : [
+        { x: PAD.left, text: "-30s", bold: false },
+        { x: PAD.left + innerW * 0.33, text: "-20s", bold: false },
+        { x: PAD.left + innerW * 0.66, text: "-10s", bold: false },
+        { x: PAD.left + innerW, text: t("Sekarang", "Now"), bold: true },
+      ]
 
   return (
     <div className="all-sensor-chart-wrap">
@@ -304,23 +316,32 @@ export function AllSensorsPage() {
   const monitor = useSensorMonitor()
   const rows = SENSORS.map((meta) => {
     const samples = monitor.samples[meta.type]
-    const values = samples.map((point) => point.value)
+    const rawValues = samples.map((point) => point.value)
     const latest = samples.at(-1)?.value ?? null
+    const hasData = latest != null
     const threshold = monitor.thresholds[meta.type] ?? meta.defaultThreshold
+    const rawTime = samples.at(-1)?.at
     return {
       meta,
-      values,
+      hasData,
+      values: rawValues.length ? rawValues : ZERO_SERIES,
       latest,
       unit: meta.unit,
       labels: samples.map((point) => formatClock(point.at)),
-      avg: values.length
-        ? values.reduce((a, b) => a + b, 0) / values.length
+      avg: rawValues.length
+        ? rawValues.reduce((a, b) => a + b, 0) / rawValues.length
         : null,
-      min: values.length ? Math.min(...values) : null,
-      max: values.length ? Math.max(...values) : null,
-      range: latest == null ? null : meta.getRange(latest, threshold, lang),
-      sensorActive: latest != null,
-      updated: formatClock(samples.at(-1)?.at),
+      min: rawValues.length ? Math.min(...rawValues) : null,
+      max: rawValues.length ? Math.max(...rawValues) : null,
+      range:
+        latest == null
+          ? {
+              cls: "bpm-range-pill--neutral",
+              label: t("Belum ada data", "No data"),
+            }
+          : meta.getRange(latest, threshold, lang),
+      sensorActive: hasData,
+      updated: rawTime ? formatClock(rawTime) : t("Belum ada data", "No data"),
     }
   })
 
@@ -377,22 +398,17 @@ export function AllSensorsPage() {
             </div>
           </div>
 
-          {row.latest != null ? (
-            <CompactLiveChart
-              labels={row.labels}
-              decimals={row.meta.decimals}
-              gradientId={`allSensorFill-${row.meta.type}`}
-              latestValue={row.latest}
-              unit={row.unit}
-              values={row.values}
-              yMinMax={row.meta.yMinMax}
-              yStep={row.meta.yStep}
-            />
-          ) : (
-            <div role="status" className="all-sensor-chart-wrap sensor-empty">
-              {monitor.message}
-            </div>
-          )}
+          <CompactLiveChart
+            decimals={row.meta.decimals}
+            gradientId={`allSensorFill-${row.meta.type}`}
+            hasData={row.hasData}
+            labels={row.labels}
+            latestValue={row.latest ?? 0}
+            unit={row.unit}
+            values={row.values}
+            yMinMax={row.meta.yMinMax}
+            yStep={row.meta.yStep}
+          />
         </section>
       ))}
     </div>

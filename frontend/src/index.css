@@ -984,6 +984,20 @@ main {
   background: #fff1ef;
 }
 
+.workout-session-button--loading,
+.workout-session-button--loading:hover {
+  border-color: var(--line-strong, #9aa596);
+  color: var(--muted, #5c665c);
+  background: var(--surface-soft, #f1f4ee);
+  cursor: wait;
+  transform: none;
+}
+
+.workout-session-button__spinner {
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+}
+
 .stat-card {
   min-width: 0;
   border: 1px solid var(--line);
@@ -5503,7 +5517,7 @@ main {
 .dashboard--single {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -5511,7 +5525,7 @@ main {
 .dashboard-top {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
@@ -5535,8 +5549,8 @@ main {
 }
 
 .dashboard-stats .stat-card {
-  padding: 10px 14px;
-  gap: 6px;
+  padding: 13px 16px;
+  gap: 8px;
 }
 
 .dashboard-stats .stat-card__icon {
@@ -5650,7 +5664,7 @@ main {
   width: 100%;
   height: auto;
   flex: 1 1 auto;
-  max-height: 185px;
+  max-height: 215px;
 }
 
 .dash-metric-chart .live-chart-empty {

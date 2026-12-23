@@ -581,7 +581,7 @@ export function LandingPage({
 
             <div className="landing-footer-col">
               <h4>Contact</h4>
-              <span>+62 812-3456-7890</span>
+              <span>+62895392182875</span>
               <span>Indonesia</span>
             </div>
 
@@ -593,9 +593,7 @@ export function LandingPage({
 
             <div className="landing-footer-col">
               <h4>Email</h4>
-              <a href="mailto:deliverydash.iot@gmail.com">
-                deliverydash.iot@gmail.com
-              </a>
+              <a href="mailto:zenfx123@gmail.com">zenfx123@gmail.com</a>
             </div>
 
             <div className="landing-footer-col">
@@ -617,23 +615,11 @@ export function LandingPage({
           <div className="landing-footer-bottom">
             <div className="landing-footer-socials" aria-label="Social media">
               <a
-                aria-label="Instagram"
-                className="landing-social-btn"
-                href="#about"
-                onClick={(e) => e.preventDefault()}
-                title="Instagram"
-              >
-                <svg fill="none" height="15" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" viewBox="0 0 24 24" width="15">
-                  <rect height="20" rx="5" ry="5" width="20" x="2" y="2" />
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                </svg>
-              </a>
-              <a
                 aria-label="GitHub"
                 className="landing-social-btn"
-                href="#about"
-                onClick={(e) => e.preventDefault()}
+                href="https://github.com/Naufal0001/delivery-dash"
+                rel="noopener noreferrer"
+                target="_blank"
                 title="GitHub"
               >
                 <svg fill="none" height="15" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" viewBox="0 0 24 24" width="15">
@@ -641,39 +627,17 @@ export function LandingPage({
                 </svg>
               </a>
               <a
-                aria-label="LinkedIn"
+                aria-label="Instagram"
                 className="landing-social-btn"
-                href="#about"
-                onClick={(e) => e.preventDefault()}
-                title="LinkedIn"
+                href="https://www.instagram.com/njoddzzz._/"
+                rel="noopener noreferrer"
+                target="_blank"
+                title="Instagram"
               >
                 <svg fill="none" height="15" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" viewBox="0 0 24 24" width="15">
-                  <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-                  <rect height="12" width="4" x="2" y="9" />
-                  <circle cx="4" cy="4" r="2" />
-                </svg>
-              </a>
-              <a
-                aria-label="YouTube"
-                className="landing-social-btn"
-                href="#about"
-                onClick={(e) => e.preventDefault()}
-                title="YouTube"
-              >
-                <svg fill="none" height="15" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" viewBox="0 0 24 24" width="15">
-                  <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
-                  <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" />
-                </svg>
-              </a>
-              <a
-                aria-label="Email"
-                className="landing-social-btn"
-                href="mailto:deliverydash.iot@gmail.com"
-                title="Email"
-              >
-                <svg fill="none" height="15" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" viewBox="0 0 24 24" width="15">
-                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-                  <polyline points="22,6 12,13 2,6" />
+                  <rect height="20" rx="5" ry="5" width="20" x="2" y="2" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
                 </svg>
               </a>
             </div>

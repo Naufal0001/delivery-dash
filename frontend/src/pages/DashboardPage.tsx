@@ -144,12 +144,6 @@ export function DashboardPage({
     : 0;
 
   const sensors = sessionActive ? liveData : preview;
-  const [tone, label] = {
-    ready: ["ok", t("Sensor siap", "Sensors ready")],
-    waiting: ["warn", t("Menunggu sensor", "Waiting for sensors")],
-    offline: ["danger", t("Sensor terputus", "Sensors offline")],
-    busy: ["neutral", t("Sepeda sedang digunakan", "Bike in use")],
-  }[preview?.status ?? "waiting"];
   const telemetry = sessionActive ? liveData : null;
   const liveCalories = telemetry?.caloriesKcal ?? null;
   const liveCaloriesPerMinute = telemetry?.caloriesPerMinute ?? null;
@@ -167,16 +161,14 @@ export function DashboardPage({
         ? formatNumber(sensors.weightKg)
         : telemetry?.calorieWeightKg != null
           ? formatNumber(telemetry.calorieWeightKg)
-          : profile.weight || "--",
+          : "-",
       unit: "kg",
       icon: "weight",
       detail: sensors?.weightKg != null
-        ? t("Langsung dari sensor", "Live from sensor")
+        ? t("Langsung dari sensor loadcell", "Live from loadcell sensor")
         : telemetry?.calorieWeightKg != null
           ? t("Berat awal sesi", "Starting weight")
-          : profile.weight
-            ? t("Dari profil Anda", "From your profile")
-            : t("Tambahkan berat di profil", "Add weight in profile"),
+          : t("Menunggu data loadcell", "Waiting for loadcell data"),
     },
     {
       label: t("Kecepatan", "Speed"),
@@ -198,35 +190,36 @@ export function DashboardPage({
 
   return (
     <div className="dashboard dashboard--single">
-      <section className="dashboard-top" aria-labelledby="stats-title">
-        <div className="dashboard-top__head">
-          <h2 id="stats-title">{sessionActive ? t("Sesi Latihan", "Workout Session") : "Live Preview"}</h2>
-          {!sessionActive && (
-            <span role="status" className={`cr-pill cr-pill--${tone}`}>{label}</span>
-          )}
-        </div>
+      <section className="dashboard-top" aria-label={t("Sesi Latihan", "Workout Session")}>
         <div className="stats-grid stats-grid--center dashboard-stats">
           {statistics.map((stat) => (
             <StatCard {...stat} key={stat.label} />
           ))}
         </div>
         <button
-          className={`workout-session-button dashboard-workout-btn ${sessionActive ? "workout-session-button--stop" : ""}`}
+          aria-busy={busy}
+          className={`workout-session-button dashboard-workout-btn ${
+            busy
+              ? "workout-session-button--loading"
+              : sessionActive
+                ? "workout-session-button--stop"
+                : ""
+          }`}
           disabled={busy}
           onClick={onToggleWorkout}
           type="button"
         >
           {busy ? (
-            <span className="button-spinner" />
+            <span className="button-spinner workout-session-button__spinner" />
           ) : (
             <Icon name={sessionActive ? "close" : "bike"} size={18} />
           )}
           <span>
             {busy
-              ? t("Memproses…", "Processing…")
+              ? "Loading..."
               : sessionActive
                 ? t("Hentikan Sesi", "Stop Session")
-                : t("Mulai Sesi", "Start Session")}
+                : t("Mulai Latihan", "Start Workout")}
           </span>
         </button>
       </section>
