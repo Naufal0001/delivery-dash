@@ -1,5 +1,3 @@
-export const ESTIMATED_CALORIES_PER_MINUTE_PER_KMH = 0.4;
-
 export function formatNumber(
   value: number | null | undefined,
   unit = "",

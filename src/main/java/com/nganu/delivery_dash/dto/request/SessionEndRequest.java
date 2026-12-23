@@ -31,8 +31,7 @@ public class SessionEndRequest {
 
     private Integer maxBpm;
 
-    @NotNull(message = "Kalori (caloriesKcal) wajib diisi")
-    @Min(value = 0, message = "Kalori tidak boleh minus")
+    // Legacy Unity field. The backend computes calories from sensor logs.
     private Double caloriesKcal;
 
     @NotNull(message = "Skor total (totalScore) wajib diisi")

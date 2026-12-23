@@ -1,23 +1,45 @@
-import { useState } from 'react'
+import { estimateRideApi } from '../services/sessionService'
+import { useEffect, useState } from 'react'
 import { useLanguage } from '../i18n/LanguageContext'
 import { Icon } from '../components/Icon'
 import type { UserProfile } from '../types'
 import {
   calculateAge,
-  ESTIMATED_CALORIES_PER_MINUTE_PER_KMH,
   formatRideTime,
 } from '../utils/formatters'
 
 export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
   const { lang, t } = useLanguage()
   const [calories, setCalories] = useState('')
-  const [speed, setSpeed] = useState('')
-  const [result, setResult] = useState<number | null>(null)
+  const [bpm, setBpm] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [age, setAge] = useState(() => calculateAge(profile.birthDate))
+  const [estimateResult, setResult] = useState<{ age: string; seconds: number } | null>(null)
+  const result = estimateResult?.age === age ? estimateResult.seconds : null
+
+  useEffect(() => {
+    let timer: number
+    const refreshAge = () => {
+      window.clearTimeout(timer)
+      setAge(calculateAge(profile.birthDate))
+      const midnight = new Date()
+      midnight.setHours(24, 0, 0, 0)
+      timer = window.setTimeout(refreshAge, Math.max(1, midnight.getTime() - Date.now()))
+    }
+    refreshAge()
+    document.addEventListener('visibilitychange', refreshAge)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refreshAge)
+    }
+  }, [profile.birthDate])
+
   const [error, setError] = useState('')
 
-  const calculate = () => {
+  const calculate = async () => {
+    if (loading) return
     const targetCalories = Number(calories)
-    const cyclingSpeed = Number(speed)
+    const pulse = Number(bpm)
 
     if (!calories || !Number.isFinite(targetCalories) || targetCalories <= 0) {
       setError(t('Masukkan target kalori lebih dari nol.', 'Enter a calorie target greater than zero.'))
@@ -31,22 +53,28 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
       return
     }
 
-    if (!speed || !Number.isFinite(cyclingSpeed) || cyclingSpeed <= 0) {
-      setError(t('Masukkan kecepatan bersepeda lebih dari nol.', 'Enter a cycling speed greater than zero.'))
-      setResult(null)
+    if (!Number.isInteger(pulse) || pulse < 90 || pulse > 200) {
+      setError(t('Masukkan BPM bulat antara 90 dan 200.', 'Enter a whole number from 90 to 200 BPM.'))
       return
     }
 
-    if (cyclingSpeed > 100) {
-      setError(t('Masukkan kecepatan bersepeda maksimal 100 km/jam.', 'Enter a cycling speed of 100 km/h or less.'))
-      setResult(null)
-      return
-    }
-
-    const estimatedCaloriesPerMinute = cyclingSpeed * ESTIMATED_CALORIES_PER_MINUTE_PER_KMH
-
+    setLoading(true)
+    setResult(null)
     setError('')
-    setResult(Math.ceil((targetCalories / estimatedCaloriesPerMinute) * 60))
+    try {
+      const estimate = await estimateRideApi(targetCalories, pulse)
+      if (estimate.method === 'NO_PROFILE') {
+        setError(t('Lengkapi berat badan, tanggal lahir, dan jenis kelamin di profil.', 'Add weight, birth date, and sex to your profile.'))
+      } else if (!estimate.durationSec) {
+        setError(t('Keytel tidak menghasilkan estimasi positif untuk data ini.', 'Keytel returned no positive estimate for these inputs.'))
+      } else {
+        setResult({ age, seconds: estimate.durationSec })
+      }
+    } catch {
+      setError(t('Estimasi gagal dimuat. Coba lagi.', 'Could not load the estimate. Try again.'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -59,9 +87,10 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
         <div className="calculator-profile__grid">
           {[
             [t('Nama', 'Name'), profile.name || '-'],
-            [t('Usia', 'Age'), calculateAge(profile.birthDate)],
+            [t('Usia', 'Age'), age],
             [t('Berat (kg)', 'Weight (kg)'), profile.weight || '-'],
-            [t('Tinggi (cm)', 'Height (cm)'), profile.height || '-'],
+            [t('Jenis kelamin', 'Sex'), profile.gender === 'L' || profile.gender === 'M'
+              ? t('Laki-laki', 'Male') : profile.gender === 'P' || profile.gender === 'F' ? t('Perempuan', 'Female') : '-'],
           ].map(([label, value]) => (
             <div key={label}>
               <span>{label}</span>
@@ -89,6 +118,7 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
           <div className={`calculator-input-wrap ${error ? 'calculator-input-wrap--error' : ''}`}>
             <input
               aria-describedby={error ? 'calculator-error' : 'calculator-help'}
+              disabled={loading}
               id="calorie-target"
               inputMode="decimal"
               max="10000"
@@ -109,30 +139,30 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
             <span>kcal</span>
           </div>
 
-          <label className="calculator-label calculator-label--speed" htmlFor="cycling-speed">
-            {t('Kecepatan bersepeda', 'Cycling speed')}
+          <label className="calculator-label calculator-label--bpm" htmlFor="average-bpm">
+            {t('Perkiraan rata-rata detak jantung', 'Expected average heart rate')}
           </label>
           <div className={`calculator-input-wrap ${error ? 'calculator-input-wrap--error' : ''}`}>
             <input
               aria-describedby={error ? 'calculator-error' : 'calculator-help'}
-              id="cycling-speed"
-              inputMode="decimal"
-              max="100"
-              min="1"
+              disabled={loading}
+              id="average-bpm"
+              inputMode="numeric"
+              min="90"
+              max="200"
               onChange={(event) => {
-                setSpeed(event.target.value)
-                if (error) setError('')
-                if (result !== null) setResult(null)
+                setBpm(event.target.value)
+                setError('')
+                setResult(null)
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') calculate()
               }}
-              placeholder={t('misal 20', 'e.g. 20')}
-              step="0.1"
+              placeholder={t('misal 140', 'e.g. 140')}
               type="number"
-              value={speed}
+              value={bpm}
             />
-            <span>km/h</span>
+            <span>BPM</span>
           </div>
 
           {error ? (
@@ -141,16 +171,13 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
             </p>
           ) : (
             <p className="calculator-message" id="calculator-help">
-              {t(
-                'Masukkan target kalori dan perkiraan kecepatan rata-rata bersepeda.',
-                'Enter your calorie goal and expected average cycling speed.',
-              )}
+              {t('Gunakan perkiraan BPM rata-rata saat mengayuh (90–200).', 'Enter your expected average BPM while cycling (90–200).')}
             </p>
           )}
 
-          <button className="primary-button calculator-button" onClick={calculate} type="button">
+          <button className="primary-button calculator-button" disabled={loading} onClick={calculate} type="button">
             <Icon name="calculator" size={19} />
-            <span>{t('Hitung', 'Calculate')}</span>
+            <span>{loading ? t('Menghitung…', 'Calculating…') : t('Hitung', 'Calculate')}</span>
             <Icon name="chevron" size={17} />
           </button>
         </section>
@@ -169,15 +196,13 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
               <p>
                 {lang === 'id' ? (
                   <>
-                    Untuk membakar sekitar <strong>{Number(calories).toLocaleString()} kalori</strong>,
-                    rencanakan bersepeda dengan kecepatan <strong>{Number(speed).toLocaleString()} km/jam</strong>{' '}
-                    selama durasi tersebut.
+                    Estimasi untuk <strong>{Number(calories).toLocaleString("id-ID")} kcal</strong> dengan
+                    detak jantung rata-rata <strong>{bpm} BPM</strong>.
                   </>
                 ) : (
                   <>
-                    To burn approximately <strong>{Number(calories).toLocaleString()} calories</strong>,
-                    plan to ride at <strong>{Number(speed).toLocaleString()} km/h</strong> for this amount
-                    of time.
+                    Estimate for <strong>{Number(calories).toLocaleString("en-US")} kcal</strong> at
+                    an average heart rate of <strong>{bpm} BPM</strong>.
                   </>
                 )}
               </p>
@@ -190,8 +215,8 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
               </div>
               <p>
                 {t(
-                  'Masukkan target kalori dan kecepatan bersepeda, lalu pilih Hitung untuk melihat estimasi.',
-                  'Enter a calorie target and cycling speed, then select Calculate to see the estimate.',
+                  'Masukkan target kalori dan rata-rata BPM, lalu pilih Hitung untuk melihat estimasi.',
+                  'Enter a calorie target and average BPM, then select Calculate to see the estimate.',
                 )}
               </p>
             </>
@@ -199,9 +224,10 @@ export function CalorieCalculatorPage({ profile }: { profile: UserProfile }) {
           <div className="calculator-assumption">
             <span className="status-dot status-dot--neutral" />
             <p>
-              {lang === 'id'
-                ? `Estimasi menggunakan kecepatan × ${ESTIMATED_CALORIES_PER_MINUTE_PER_KMH} untuk memperkirakan kalori terbakar per menit. Hasil aktual bergantung pada pengendara, medan, sepeda, dan intensitas.`
-                : `Estimate uses speed × ${ESTIMATED_CALORIES_PER_MINUTE_PER_KMH} to approximate calories burned per minute. Actual results vary by rider, terrain, bicycle, and effort.`}
+              {t(
+                'Keytel menggunakan detak jantung, berat badan, usia, dan jenis kelamin. Durasi hanya mencakup waktu aktif.',
+                'Keytel uses heart rate, weight, age, and sex. The duration covers active cycling time only.',
+              )}
             </p>
           </div>
         </section>

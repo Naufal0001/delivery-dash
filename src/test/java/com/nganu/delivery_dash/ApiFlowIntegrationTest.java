@@ -106,11 +106,18 @@ assertThat(telemetryService.handlePayload("rpm=2320")).isEqualTo("no active sess
 mvc.perform(get("/api/sessions/preview").header("Authorization", bearer(ogi)))
         .andExpect(jsonPath("$.status").value("waiting"))
         .andExpect(jsonPath("$.rpm").value(2320.0));
-telemetryService.handlePayload("bpm=95,weight=65000");
+Thread.sleep(1050);
+var scaleStart = java.time.LocalDateTime.now().minusNanos(1_000_000_000L);
+for (int i = 0; i < 18; i++) {
+    telemetryService.observeScale(java.util.Map.of("weight", 73500), scaleStart.plusNanos(i * 50_000_000L));
+}
+telemetryService.handlePayload("weight=73500");
+telemetryService.handlePayload("weight=73400");
+telemetryService.handlePayload("bpm=95,weight=73700");
 mvc.perform(get("/api/sessions/preview").header("Authorization", bearer(ogi)))
         .andExpect(jsonPath("$.status").value("ready"))
         .andExpect(jsonPath("$.bpm").value(95))
-        .andExpect(jsonPath("$.weightKg").value(65.0))
+        .andExpect(jsonPath("$.weightKg").value(73.7))
         .andExpect(jsonPath("$.speedKmh").value(greaterThan(12.0)));
 mvc.perform(get("/api/sessions/preview").header("Authorization", bearer(naubi)))
         .andExpect(jsonPath("$.status").value("busy"))
@@ -132,6 +139,7 @@ String started = mvc.perform(post("/api/game/auth").header("Authorization", bear
                 .contentType(MediaType.APPLICATION_JSON).content(payload))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.startTime").isNotEmpty())
+        .andExpect(jsonPath("$.weightKg").value(73.5))
         .andExpect(jsonPath("$.resumed").value(false))
         .andReturn().getResponse().getContentAsString();
 int sessionId = JsonPath.read(started, "$.sessionId");
@@ -154,6 +162,13 @@ mvc.perform(post("/api/sessions/start").header("Authorization", bearer(naubi)))
 mvc.perform(get("/api/sessions/active").header("Authorization", bearer(ogi)))
         .andExpect(jsonPath("$.active").value(true))
         .andExpect(jsonPath("$.session.sessionId").value(sessionId));
+
+mvc.perform(get("/api/sessions/calorie-estimate?targetKcal=300&bpm=140").header("Authorization", bearer(ogi)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.method").value("KEYTEL"))
+        .andExpect(jsonPath("$.durationSec").value(greaterThan(0)));
+mvc.perform(get("/api/sessions/calorie-estimate?targetKcal=300&bpm=89").header("Authorization", bearer(ogi)))
+        .andExpect(status().isBadRequest());
 
 // Simulasi data MQTT dari sepeda (BPM, RPM, Weight)
 assertThat(telemetryService.handlePayload("{\"v\":1,\"bpm\":120,\"rpm\":60,\"weight\":70000,\"link\":1}")).isEqualTo("saved");
@@ -186,8 +201,11 @@ mvc.perform(get("/api/sessions/" + sessionId + "/latest").header("Authorization"
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.bpm").value(130))
         .andExpect(jsonPath("$.weightKg").value(72.0))
+        .andExpect(jsonPath("$.calorieWeightKg").value(73.5))
         .andExpect(jsonPath("$.totalPoints").value(2))
-        .andExpect(jsonPath("$.caloriesKcal").isNumber());
+        .andExpect(jsonPath("$.calorieMethod").value("PAUSED"))
+        .andExpect(jsonPath("$.caloriesPerMinute").value(0.0))
+        .andExpect(jsonPath("$.caloriesKcal").doesNotExist());
 
 // User lain tidak boleh mengintip / menghentikan sesi orang lain
 mvc.perform(get("/api/sessions/" + sessionId + "/latest").header("Authorization", bearer(naubi)))
@@ -199,6 +217,7 @@ mvc.perform(post("/api/sessions/" + sessionId + "/stop").header("Authorization",
 mvc.perform(post("/api/sessions/" + sessionId + "/stop").header("Authorization", bearer(ogi)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("completed"))
+        .andExpect(jsonPath("$.weightKg").value(73.5))
         .andExpect(jsonPath("$.avgBpm").value(125.0))
         .andExpect(jsonPath("$.maxBpm").value(130))
         .andExpect(jsonPath("$.avgRpm").value(65.0));
@@ -249,7 +268,7 @@ mvc.perform(post("/api/game/session/" + sessionId + "/end").contentType(MediaTyp
 mvc.perform(get("/api/sessions/history").header("Authorization", bearer(naubi)))
         .andExpect(jsonPath("$[0].totalScore").value(250))
         .andExpect(jsonPath("$[0].distanceM").value(1500.0))
-        .andExpect(jsonPath("$[0].caloriesKcal").value(greaterThan(0.0)));
+        .andExpect(jsonPath("$[0].caloriesKcal").doesNotExist());
 }
 
 @Test

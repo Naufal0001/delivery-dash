@@ -76,11 +76,11 @@ Test berjalan memakai H2 in-memory sehingga tidak memerlukan server MySQL yang m
 | `GAME_READER_KEY` | kosong | Kunci reader HTTP langsung. Kosong menonaktifkan jalur ini. |
 | `ROLLER_RATIO` | `23.2` | Putaran roller per putaran roda |
 | `WHEEL_CIRCUMFERENCE_M` | `2.086` | Keliling roda dalam meter |
-| `MAX_RPM_GAP_SECONDS` | `10` | Jeda maksimum antarsampel untuk integrasi jarak |
+| `MAX_RPM_GAP_SECONDS` | `10` | Jeda maksimum antarsampel untuk integrasi jarak dan kalori |
 | `MQTT_RFID_FIELD` | `rfidUid` | Nama field UID di payload JSON |
 | `MQTT_RFID_SECRET` | *(kosong)* | Jika diisi, payload RFID wajib menyertakan `secret` yang sama |
 | `MQTT_QOS_DATA` | `1` | QoS subscription topic telemetry |
-| `TELEMETRY_MIN_INTERVAL_MS` | `2000` | Interval minimum simpan log telemetry per sesi (agregasi: BPM=max, RPM/berat=terakhir). `0` = simpan semua pesan |
+| `TELEMETRY_MIN_INTERVAL_MS` | `2000` | Interval agregasi log per sesi (BPM maksimum, RPM/berat terakhir). Perubahan status aktif RPM atau validitas BPM menutup interval lebih awal. `0` = simpan semua pesan |
 | `TELEMETRY_FLUSH_INTERVAL_MS` | `2000` | Interval pengecekan/flush window yang belum tersimpan |
 | `TELEMETRY_SESSION_CACHE_TTL_MS` | `1000` | Cache singkat lookup sesi aktif per pesan (`0` = nonaktif) |
 | `TELEMETRY_SETTING_CACHE_TTL_MS` | `1000` | Cache singkat setting kontrol untuk evaluasi buzzer (`0` = nonaktif) |
@@ -125,7 +125,8 @@ Authorization: Bearer <token>
 - `POST /api/sessions/start` — Memulai sesi baru atau melanjutkan sesi aktif milik user sendiri (`409 Conflict` jika sepeda dipakai user lain).
 - `GET /api/sessions/active` — Cek sesi aktif milik user yang login (rekap live BPM, RPM, dan Weight).
 - `GET /api/sessions/history?limit=50` — Riwayat sesi user yang sudah selesai/ditutup otomatis.
-- `POST /api/sessions/{id}/stop` — Mengakhiri sesi aktif dan menghitung statistik BPM/RPM/Weight + estimasi kalori (Keytel/MET).
+- `POST /api/sessions/{id}/stop` — Mengakhiri sesi aktif dan menghitung statistik BPM/RPM/Weight + estimasi kalori (Keytel).
+- `GET /api/sessions/calorie-estimate?targetKcal=300&bpm=140` — Estimasi durasi aktif dalam detik (`durationSec`) untuk akun pengguna. Target lebih dari 0 sampai 10.000 kcal, BPM bulat 90–200.
 - `GET /api/sessions/{id}/latest` — Data sensor terbaru (BPM, RPM, Weight), estimasi kalori live, dan jumlah titik data sesi.
 - `GET /api/sessions/{id}/chart` — Data grafik BPM & RPM sesi milik user.
 - `GET /api/users/me` — Mengambil profil user yang login.
@@ -179,7 +180,17 @@ Unity berkomunikasi melalui HTTP REST. ESP32 mengirim BPM, RPM roller, dan berat
 
 Nilai live tiap sensor kedaluwarsa secara terpisah setelah 10 detik. Setelah backend dimulai ulang, nilai live menunggu paket baru. Jarak dihitung dari sampel RPM tersimpan. Interval yang melebihi `MAX_RPM_GAP_SECONDS` dilewati seluruhnya. BPM valid atau RPM positif menjaga sesi tetap aktif.
 
-`rpm`, `avgRpm`, dan `maxRpm` memakai RPM roller. Untuk estimasi MET dan kategori grafik, RPM roda dipakai sebagai perkiraan intensitas, dengan membagi RPM roller oleh `ROLLER_RATIO`. Nilai ini bukan pengukuran langsung putaran pedal.
+`rpm`, `avgRpm`, dan `maxRpm` memakai RPM roller. Kategori grafik memakai RPM roda (RPM roller dibagi `ROLLER_RATIO`). Rasio ini tidak mengukur beban kayuhan.
+
+Backend memakai Keytel (2005) untuk sesi dan kalkulator. Saat memulai sesi baru, backend memeriksa sampel terbaru tanpa menunggu paket tambahan.
+
+- Mulai dari pembacaan terakhir yang berusia maksimal 2 detik, ambil sampel berturut-turut hingga terkumpul minimal 20 sampel dan rentang waktunya minimal 1 detik. Pada interval 50 ms diperlukan 21 sampel. Jeda antar-sampel lebih dari 250 ms (lima kali interval normal 50 ms) atau pergantian timbangan memulai rangkaian baru. Paket yang tiba setelah waktu mulai tidak memengaruhi hasil. Backend menyimpan maksimal 256 sampel.
+- Semua sampel harus berasal dari timbangan yang sama (berdasarkan `deviceId`), masing-masing dalam rentang 20–250 kg. Tanpa `deviceId`, sistem menganggap perangkatnya sama. Paket MQTT bertanda `DUP` atau `RETAIN` dan paket tanpa berat tidak menambah sampel. Data pratinjau pengguna lain tidak boleh digunakan.
+- Jika selisih maksimum dan minimum paling banyak 0,5 kg, gunakan median (rata-rata dua nilai tengah untuk jumlah genap). Jika syarat tidak terpenuhi, gunakan berat profil. Pembacaan nol atau rusak tidak boleh dilewati.
+
+Berat ini disimpan sekali di `sessions.weight_kg` dan tidak berubah ketika sesi dilanjutkan. Pada endpoint `latest`, `calorieWeightKg` adalah berat awal sesi dan `weightKg` adalah berat sensor terkini. Kalkulator mandiri memakai berat profil. Usia dan jenis kelamin berasal dari profil. Kalkulator membagi target kalori dengan laju Keytel pada perkiraan BPM rata-rata, lalu membulatkan durasi ke atas dalam detik.
+
+Kalori sesi hanya bertambah di antara dua sampel RPM tersimpan jika RPM mentah roller pada awal interval minimal 100 dan selisih waktunya tidak melebihi `MAX_RPM_GAP_SECONDS` (default 10 detik). Di bawah 100 RPM, akumulasi kalori dijeda. Ambang ini tidak memengaruhi jarak atau kecepatan. Kolom `sensor_logs.last_bpm` menyimpan BPM terakhir per interval agregasi, terpisah dari BPM maksimum. Nilai nol menandai sinyal BPM terputus. Kolom `sensor_logs.rpm_unavailable` membedakan sinyal roller terputus (`rpm=-1` atau `rpm=null`) dari paket tanpa field RPM. BPM di luar 90–200, terputus, atau kedaluwarsa setelah 10 detik menjeda perhitungan tanpa menghapus total. Tanpa interval valid atau profil lengkap, `caloriesKcal` bernilai `null`. Perubahan data profil yang memengaruhi rumus memicu penghitungan ulang sesi aktif. Estimasi belum divalidasi terhadap daya perangkat.
 
 ### Alur RFID → Game (Unity)
 
@@ -257,7 +268,6 @@ Request:
 {
   "distanceM": 1250.5,
   "durationSec": 300,
-  "caloriesKcal": 0,
   "totalScore": 350,
   "deliveries": [
     {
@@ -272,8 +282,8 @@ Request:
 }
 ```
 Catatan:
-- `distanceM`, `durationSec`, `caloriesKcal`, `totalScore` wajib diisi (`>= 0`).
-- Backend mempertahankan jarak positif dari Unity. Kirim `distanceM: 0` untuk memakai jarak dari sensor. Kirim `caloriesKcal: 0` untuk meminta estimasi backend. Statistik BPM dan RPM yang kosong atau nol dilengkapi dari log MQTT.
+- `distanceM`, `durationSec`, `totalScore` wajib diisi (`>= 0`).
+- Backend mempertahankan jarak positif dari Unity. Kirim `distanceM: 0` untuk memakai jarak dari sensor. Backend menghitung kalori dari log sensor dan mengabaikan `caloriesKcal` dari klien Unity lama. Statistik BPM dan RPM yang kosong atau nol dilengkapi dari log MQTT.
 - Pada `deliveries`: `packageCode` (maks 30 karakter) dan `status` (maks 20 karakter, mis. `on_going`/`delivered`/`failed`) wajib diisi.
 - Mengakhiri sesi yang sudah `completed`/`abandoned` akan mengembalikan `409 Conflict`.
 

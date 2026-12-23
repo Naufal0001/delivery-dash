@@ -40,7 +40,7 @@ public class MqttTestListener implements MqttCallbackExtended {
 
     @Value("${mqtt.enabled:true}")
     private boolean enabled;
-    @Value("${mqtt.broker:tcp://192.168.20.109:1883}")
+    @Value("${mqtt.broker:tcp://192.168.20.152:1883}")
     private String broker;
     @Value("${mqtt.topic.data:itenas/d11/deliverydash/telemetry}")
     private String topicData;
@@ -222,7 +222,8 @@ public class MqttTestListener implements MqttCallbackExtended {
         }
 
         // Retained scans and telemetry must never be treated as live events.
-        if (msg.isRetained()) return;
+        if (msg.isRetained())
+            return;
         Map<String, Object> map = parseJson(text);
         String safeText = sanitizePayload(text, map);
 
@@ -241,6 +242,8 @@ public class MqttTestListener implements MqttCallbackExtended {
         }
 
         // Topic telemetry: bisa berisi sensor saja, RFID saja, atau keduanya.
+        // A QoS retransmission is not another independent scale measurement.
+        if (!msg.isDuplicate()) telemetryService.observeScale(map, receivedAt);
         String rfidUid = extractRfid(map);
         if (rfidUid != null) {
             recordRfid(rfidUid, "telemetry");
@@ -251,7 +254,7 @@ public class MqttTestListener implements MqttCallbackExtended {
         }
 
         dbWorker.submit(() -> {
-            String result = telemetryService.handlePayload(text, receivedAt);
+            String result = telemetryService.processTelemetry(map, receivedAt);
             if ("saved".equals(result)) {
                 savedCount.incrementAndGet();
             }

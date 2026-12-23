@@ -37,10 +37,14 @@ public class RollerMotion {
         return 110 * ratio;
     }
 
-    double metersBetween(RpmSample previous, RpmSample next) {
+    double intervalSeconds(RpmSample previous, RpmSample next) {
         if (previous == null) return 0;
         Duration gap = Duration.between(previous.time(), next.time());
         if (gap.isNegative() || gap.compareTo(maxGap) > 0) return 0;
-        return speedKmh(previous.rpm()) / 3.6 * (gap.toNanos() / 1e9);
+        return gap.toNanos() / 1e9;
+    }
+
+    double metersBetween(RpmSample previous, RpmSample next) {
+        return previous == null ? 0 : speedKmh(previous.rpm()) / 3.6 * intervalSeconds(previous, next);
     }
 }

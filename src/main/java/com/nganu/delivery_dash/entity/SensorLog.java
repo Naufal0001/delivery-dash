@@ -44,7 +44,13 @@ public class SensorLog {
 
     private Integer bpm;
 
+    // Latest pulse for Keytel, separate from the window maximum. Zero clears a prior pulse.
+    private Integer lastBpm;
+
     private Double rpm;
+
+    // Distinguish explicit signal loss from a packet sent by another sensor.
+    private Boolean rpmUnavailable;
 
     private Double weightKg;
 

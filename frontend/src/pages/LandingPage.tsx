@@ -31,8 +31,8 @@ const FEATURE_SLIDES: FeatureSlide[] = [
     tag: "Live IoT Telemetry",
     title: "BPM & Cycling Activity Monitoring",
     description:
-      "Monitor real-time heart rate (BPM), pedaling speed (RPM), and load weight simultaneously through live IoT sensor charts with instant zone indicators.",
-    highlights: ["Real-Time BPM", "Cadence (RPM) & Weight", "Sensor Zone Alerts"],
+      "Monitor real-time heart rate (BPM), roller speed (RPM), and load weight simultaneously through live IoT sensor charts with instant zone indicators.",
+    highlights: ["Real-Time BPM", "Roller RPM & Weight", "Sensor Zone Alerts"],
     image: featureSensorsImg,
     icon: "heart",
   },
@@ -41,8 +41,8 @@ const FEATURE_SLIDES: FeatureSlide[] = [
     tag: "Goal Planner",
     title: "Calorie Calculator",
     description:
-      "Plan every ride by entering your target calories to burn and expected average cycling speed to instantly calculate your estimated ride duration.",
-    highlights: ["Target Calorie Goal", "Speed-Based Estimate", "Instant Ride Time"],
+      "Estimate ride time from your calorie goal, expected average heart rate, and rider profile using the Keytel equation.",
+    highlights: ["Target Calorie Goal", "Keytel Estimate", "Instant Ride Time"],
     image: featureCalculatorImg,
     icon: "calculator",
   },

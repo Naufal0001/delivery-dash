@@ -5,6 +5,8 @@ import com.nganu.delivery_dash.entity.Session;
 import com.nganu.delivery_dash.entity.User;
 import com.nganu.delivery_dash.mqtt.MqttPayloadParser;
 import com.nganu.delivery_dash.repository.SensorLogRepository;
+import com.nganu.delivery_dash.repository.SessionRepository;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.beans.factory.ObjectProvider;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -15,9 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,6 +29,7 @@ public class TelemetryService {
 
     private final ObjectProvider<SessionService> sessionService;
     private final SensorLogRepository sensorLogRepository;
+    private final SessionRepository sessionRepository;
     private final ControlService controlService;
     private final SensorPreview preview;
     private final EntityManager entityManager;
@@ -49,7 +50,7 @@ public class TelemetryService {
     private record CachedSession(ActiveSession session, long expiresAtMs) {}
 
     private record WindowSnapshot(Long sessionId, Long userId, String deviceId, boolean sawValid,
-                                  Integer maxBpm, Double lastRpm, Double lastWeight,
+                                  Integer maxBpm, Integer lastBpm, Double lastRpm, Double lastWeight,
                                   LocalDateTime recordedAt) {}
 
     private static final class WindowState {
@@ -60,6 +61,7 @@ public class TelemetryService {
         String deviceId;
         boolean sawValid;
         Integer maxBpm;
+        Integer lastBpm;
         Double lastRpm;
         Double lastWeight;
 
@@ -70,19 +72,37 @@ public class TelemetryService {
             this.recordedAt = recordedAt;
         }
 
-        void apply(boolean valid, int bpm, double rpm, Double weightKg, String deviceId) {
+        void apply(Integer pulse, Double rpm, Double weightKg, String deviceId) {
             this.deviceId = deviceId;
-            if (valid) {
+            if (pulse != null) lastBpm = pulse;
+            if (pulse != null && pulse > 0) {
+                int bpm = pulse;
                 this.sawValid = true;
                 if (this.maxBpm == null || bpm > this.maxBpm) {
                     this.maxBpm = bpm;
                 }
             }
-            if (rpm >= 0) this.lastRpm = rpm;
+            if (rpm != null) this.lastRpm = rpm;
             if (weightKg != null && weightKg > 0) {
                 this.lastWeight = weightKg;
             }
         }
+    }
+
+    // Run on the MQTT callback before a simultaneous RFID scan can be claimed.
+    // Only touch the in-memory scale reading, leaving database work on the worker.
+    public void observeScale(Map<String, Object> payload, LocalDateTime receivedAt) {
+        if (payload == null || !hasWeight(payload)) return;
+        if (payload.get("v") != null && (!(payload.get("v") instanceof Number v) || v.doubleValue() != 1)) return;
+        preview.observeWeight(receivedAt, readWeightKg(payload), deviceId(payload));
+    }
+
+    private static String deviceId(Map<String, Object> payload) {
+        return payload.get("deviceId") instanceof String id && !id.isBlank() ? id.trim() : "ESP32-BIKE-01";
+    }
+
+    private static boolean hasWeight(Map<String, Object> payload) {
+        return payload.containsKey("weight") || payload.containsKey("weightKg");
     }
 
     @Transactional
@@ -92,8 +112,16 @@ public class TelemetryService {
 
     @Transactional
     public String handlePayload(String json, LocalDateTime receivedAt) {
+        var payload = MqttPayloadParser.parseOrNull(json);
+        observeScale(payload, receivedAt);
+        return processTelemetry(payload, receivedAt);
+    }
+
+    // The callback already observed this packet's weight before dispatching any RFID scan.
+    @Transactional
+    public String processTelemetry(Map<String, Object> m, LocalDateTime receivedAt) {
+        if (m == null) return "invalid: Cannot parse payload (expected JSON or key=value CSV)";
         try {
-            Map<String, Object> m = MqttPayloadParser.parse(json);
 
             // Version opsional: jika dikirim wajib 1, jika tidak dikirim dianggap 1
             if (m.containsKey("v") && m.get("v") != null) {
@@ -107,26 +135,36 @@ public class TelemetryService {
                     ? doubleField(m, "rpm", -1.0, RollerMotion.MAX_ROLLER_RPM)
                     : -1.0;
             Double weightKg = readWeightKg(m);
-            if (m.get("bpm") == null && rpm < 0 && weightKg == null) {
-                return "invalid: missing sensor data";
-            }
 
-            String deviceId = "ESP32-BIKE-01";
-            if (m.get("deviceId") instanceof String rawDev && !rawDev.isBlank()) {
-                String trimmed = rawDev.trim();
-                deviceId = trimmed.length() <= 50 ? trimmed : trimmed.substring(0, 50);
-            }
+            String deviceId = deviceId(m);
+            if (deviceId.length() > 50) deviceId = deviceId.substring(0, 50);
 
             // Link opsional: jika tidak dikirim, dianggap terhubung (true)
             boolean link = !m.containsKey("link") || m.get("link") == null || intField(m, "link", 0, 1) == 1;
 
+            boolean hasBpm = m.containsKey("bpm") || !link;
+            Double roller = m.containsKey("rpm") ? rpm : null;
+            boolean missing = !hasBpm && roller == null && weightKg == null;
+            if (missing && !hasWeight(m)) return "invalid: missing sensor data";
+            Integer pulse = hasBpm ? (link ? bpm : 0) : null;
             Optional<ActiveSession> active = resolveActiveSession();
             boolean valid = link && bpm > 0;
             if (active.isPresent() && receivedAt.isBefore(active.get().startTime())) return "before session";
+            // Separate sensor packets may straddle windows. Compare with the previous
+            // live readings before aggregation can overwrite a pause or resume.
+            boolean transition = false;
+            if (minIntervalMs > 0 && active.isPresent()) {
+                var before = preview.latest(active.get().sessionId(), receivedAt);
+                transition = (pulse != null && CalorieService.validBpm(pulse)
+                        != (before.bpm() != null && CalorieService.validBpm(before.bpm())))
+                        || (m.containsKey("rpm") && CalorieService.activeRoller(rpm)
+                        != (before.rpm() != null && CalorieService.activeRoller(before.rpm())));
+            }
             preview.accept(active.map(ActiveSession::sessionId).orElse(null), receivedAt,
-                    m.containsKey("bpm") || !link, valid ? bpm : null,
+                    hasBpm, valid ? bpm : null,
                     m.containsKey("rpm"), rpm < 0 ? null : rpm,
-                    m.containsKey("weight") || m.containsKey("weightKg"), weightKg);
+                    hasWeight(m), weightKg);
+            if (missing) return "invalid: missing sensor data";
             if (active.isEmpty()) return "no active session";
             ActiveSession session = active.get();
 
@@ -142,7 +180,7 @@ public class TelemetryService {
             if (minIntervalMs <= 0) {
                 SensorLog savedLog = sensorLogRepository.save(buildLog(
                         session.sessionId(), session.userId(), deviceId,
-                        valid ? bpm : null, rpm < 0 ? null : rpm, weightKg,
+                        valid ? bpm : null, pulse, roller, weightKg,
                         receivedAt, valid));
                 log.info("[telemetry] tersimpan ke DB -> logId={}, sessionId={}, bpm={}, rpm={}, weight={}",
                         savedLog.getLogId(), session.sessionId(), savedLog.getBpm(), savedLog.getRpm(), savedLog.getWeightKg());
@@ -157,12 +195,14 @@ public class TelemetryService {
                 if (st == null) {
                     st = new WindowState(session.sessionId(), session.userId(), nowMs, receivedAt);
                     windows.put(session.sessionId(), st);
-                } else if (nowMs - st.windowStartMs >= minIntervalMs) {
+                } else if (nowMs - st.windowStartMs >= minIntervalMs
+                        || !receivedAt.isBefore(st.recordedAt.plus(minIntervalMs, ChronoUnit.MILLIS))
+                        || transition) {
                     toFlush = snapshotOf(st);
                     st = new WindowState(session.sessionId(), session.userId(), nowMs, receivedAt);
                     windows.put(session.sessionId(), st);
                 }
-                st.apply(valid, bpm, rpm, weightKg, deviceId);
+                st.apply(pulse, roller, weightKg, deviceId);
             }
 
             if (toFlush != null) {
@@ -195,30 +235,23 @@ public class TelemetryService {
     }
 
     /** Simpan semua window yang sudah melewati interval (untuk aliran data yang berhenti). */
+    @Scheduled(fixedDelayString = "${telemetry.persist.flush-interval-ms:2000}")
     @Transactional
-    public int flushExpiredWindows() {
-        if (minIntervalMs <= 0) {
-            return 0;
-        }
+    public void flushExpiredWindows() {
+        if (minIntervalMs <= 0 || windows.isEmpty()) return;
         long nowMs = clock.millis();
-        List<WindowSnapshot> snaps = new ArrayList<>();
-        synchronized (windowLock) {
-            Iterator<Map.Entry<Long, WindowState>> it = windows.entrySet().iterator();
-            while (it.hasNext()) {
-                Map.Entry<Long, WindowState> entry = it.next();
-                if (nowMs - entry.getValue().windowStartMs >= minIntervalMs) {
-                    snaps.add(snapshotOf(entry.getValue()));
-                    it.remove();
-                }
+        for (var entry : windows.entrySet()) {
+            WindowState window = entry.getValue();
+            if (nowMs - window.windowStartMs < minIntervalMs) continue;
+            // Lock in the same order as session finalization. Do not flush a newer window.
+            var session = sessionRepository.findByIdForUpdate(entry.getKey());
+            synchronized (windowLock) {
+                if (!windows.remove(entry.getKey(), window)) continue;
+            }
+            if (session.isPresent() && SessionService.ACTIVE.equals(session.get().getStatus())) {
+                persistSnapshot(snapshotOf(window));
             }
         }
-        int persisted = 0;
-        for (WindowSnapshot snap : snaps) {
-            if (persistSnapshot(snap)) {
-                persisted++;
-            }
-        }
-        return persisted;
     }
 
     /** Hapus cache sesi aktif agar perubahan sesi langsung terbaca. */
@@ -250,16 +283,16 @@ public class TelemetryService {
 
     private static WindowSnapshot snapshotOf(WindowState st) {
         return new WindowSnapshot(st.sessionId, st.userId, st.deviceId, st.sawValid,
-                st.maxBpm, st.lastRpm, st.lastWeight, st.recordedAt);
+                st.maxBpm, st.lastBpm, st.lastRpm, st.lastWeight, st.recordedAt);
     }
 
     private boolean persistSnapshot(WindowSnapshot snap) {
-        if (!snap.sawValid() && snap.lastRpm() == null && snap.lastWeight() == null) {
+        if (snap.lastBpm() == null && snap.lastRpm() == null && snap.lastWeight() == null) {
             return false;
         }
         SensorLog savedLog = sensorLogRepository.save(buildLog(
                 snap.sessionId(), snap.userId(), snap.deviceId,
-                snap.sawValid() ? snap.maxBpm() : null,
+                snap.sawValid() ? snap.maxBpm() : null, snap.lastBpm(),
                 snap.lastRpm(), snap.lastWeight(),
                 snap.recordedAt(), snap.sawValid()));
         log.info("[telemetry] window tersimpan -> logId={}, sessionId={}, bpmMax={}, rpm={}, weight={}, valid={}",
@@ -269,7 +302,7 @@ public class TelemetryService {
     }
 
     private SensorLog buildLog(Long sessionId, Long userId, String deviceId,
-                               Integer bpm, Double rpm, Double weightKg,
+                               Integer bpm, Integer lastBpm, Double rpm, Double weightKg,
                                LocalDateTime recordedAt, boolean valid) {
         Session sessionRef = entityManager.getReference(Session.class, sessionId);
         User userRef = userId != null ? entityManager.getReference(User.class, userId) : null;
@@ -279,7 +312,9 @@ public class TelemetryService {
                 .deviceId(deviceId)
                 .dataSource("LIVE")
                 .bpm(bpm)
-                .rpm(rpm)
+                .lastBpm(lastBpm)
+                .rpmUnavailable(rpm != null && rpm < 0)
+                .rpm(rpm != null && rpm >= 0 ? rpm : null)
                 .weightKg(weightKg)
                 .recordedAt(recordedAt)
                 .isValid(valid)
@@ -302,11 +337,11 @@ public class TelemetryService {
         if (!(v instanceof Number n)) {
             throw new IllegalArgumentException(key + " missing/not number");
         }
-        int i = (int) Math.round(n.doubleValue());
-        if (i < lo || i > hi) {
+        double number = n.doubleValue();
+        if (!Double.isFinite(number) || number < lo || number > hi) {
             throw new IllegalArgumentException(key + " out of range");
         }
-        return i;
+        return (int) Math.round(number);
     }
 
     private static double doubleField(Map<String, Object> m, String key, double lo, double hi) {
@@ -315,7 +350,7 @@ public class TelemetryService {
             throw new IllegalArgumentException(key + " missing/not number");
         }
         double d = n.doubleValue();
-        if (d < lo || d > hi) {
+        if (!Double.isFinite(d) || d < lo || d > hi) {
             throw new IllegalArgumentException(key + " out of range");
         }
         return d;

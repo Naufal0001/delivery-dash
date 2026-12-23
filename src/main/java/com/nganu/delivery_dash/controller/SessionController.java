@@ -8,6 +8,7 @@ import com.nganu.delivery_dash.repository.SessionRepository;
 import com.nganu.delivery_dash.repository.UserRepository;
 import com.nganu.delivery_dash.security.AuthPrincipal;
 import com.nganu.delivery_dash.service.GameApiService;
+import com.nganu.delivery_dash.service.CalorieService;
 import com.nganu.delivery_dash.service.SessionService;
 import com.nganu.delivery_dash.service.SensorPreview;
 import com.nganu.delivery_dash.service.RollerMotion;
@@ -43,6 +44,26 @@ public class SessionController {
     private final GameApiService gameApiService;
     private final ControlService controlService;
 
+    private final CalorieService calories;
+
+    public record RideEstimate(String method, Long durationSec) {}
+
+    @GetMapping("/calorie-estimate")
+    public RideEstimate estimate(AuthPrincipal me, @RequestParam double targetKcal, @RequestParam int bpm) {
+        if (!me.isUser()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (!Double.isFinite(targetKcal) || targetKcal <= 0 || targetKcal > 10000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Target kalori tidak valid");
+        }
+        if (!CalorieService.validBpm(bpm)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "BPM harus 90–200");
+        }
+        User user = userRepository.findById(me.id())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User tidak ditemukan"));
+        var rate = calories.keytel(user, user.getWeightKg(), bpm);
+        Long seconds = rate.kcalPerMinute() == null ? null : (long) Math.ceil(targetKcal * 60 / rate.kcalPerMinute());
+        return new RideEstimate(rate.method(), seconds);
+    }
+
     @GetMapping("/monitor")
     public Map<String, Object> monitor(AuthPrincipal me) {
         if (!me.isUser() && !me.isAdmin()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -77,6 +98,7 @@ public class SessionController {
         response.put("status", saved.getStatus());
         response.put("startTime", saved.getStartTime());
         response.put("resumed", result.resumed());
+        response.put("weightKg", saved.getWeightKg());
         return response;
     }
 

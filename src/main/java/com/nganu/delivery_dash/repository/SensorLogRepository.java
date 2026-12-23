@@ -26,14 +26,16 @@ public interface SensorLogRepository extends JpaRepository<SensorLog, Long> {
         long getTotalPoints();
     }
 
-    record RpmSample(Long id, LocalDateTime time, Double rpm) {}
+    record RpmSample(Long id, LocalDateTime time, Double rpm, Integer bpm, Boolean rpmUnavailable) {
+        public RpmSample(Long id, LocalDateTime time, Double rpm) { this(id, time, rpm, null, null); }
+    }
 
     @Query("""
-            select new com.nganu.delivery_dash.repository.SensorLogRepository$RpmSample(l.logId, l.recordedAt, l.rpm)
-            from SensorLog l where l.session.sessionId = :sessionId and l.rpm >= 0
+            select new com.nganu.delivery_dash.repository.SensorLogRepository$RpmSample(l.logId, l.recordedAt, l.rpm, coalesce(l.lastBpm, l.bpm), l.rpmUnavailable)
+            from SensorLog l where l.session.sessionId = :sessionId and (l.rpm >= 0 or l.rpmUnavailable = true or l.bpm is not null or l.lastBpm is not null)
               and l.logId > :afterId order by l.logId
             """)
-    List<RpmSample> rpmSamples(@Param("sessionId") Long sessionId, @Param("afterId") long afterId,
+    List<RpmSample> activitySamples(@Param("sessionId") Long sessionId, @Param("afterId") long afterId,
                                Pageable page);
 
     // Seluruh log sensor milik satu sesi, urut waktu (untuk grafik)

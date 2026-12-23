@@ -77,7 +77,7 @@ public class GameApiService {
                                 .sessionId(savedSession.getSessionId())
                                 .startTime(savedSession.getStartTime())
                                 .resumed(result.resumed())
-                                .weightKg(user.getWeightKg())
+                                .weightKg(savedSession.getWeightKg())
                                 .maxHr(user.getMaxHr())
                                 .message(result.resumed() ? "Sesi sudah aktif, dilanjutkan"
                                                 : "Login berhasil, sesi permainan dimulai")
@@ -108,7 +108,7 @@ public class GameApiService {
                 out.put("sessionId", s.getSessionId());
                 out.put("userId", u.getUserId());
                 out.put("name", u.getName());
-                out.put("weightKg", u.getWeightKg());
+                out.put("weightKg", s.getWeightKg());
                 out.put("maxHr", u.getMaxHr());
                 out.put("startTime", s.getStartTime());
                 out.put("durationSec", (int) Math.min(Integer.MAX_VALUE, elapsed));

@@ -7,6 +7,15 @@ export type LiveTelemetry = {
   distanceM: number;
   totalPoints: number;
   caloriesKcal: number | null;
+  calorieWeightKg?: number | null;
+  calorieMethod?:
+    | "KEYTEL"
+    | "PAUSED"
+    | "UNAVAILABLE"
+    | "NO_PROFILE"
+    | "NO_BPM"
+    | "INVALID_BPM"
+    | "UNAVAILABLE_RATE";
   caloriesPerMinute?: number | null;
   elapsedSec?: number | null;
   avgBpm?: number | null;
@@ -16,6 +25,14 @@ export type LiveTelemetry = {
   weightKg?: number | null;
   recordedAt: string | null;
 };
+
+export function estimateRideApi(targetKcal: number, bpm: number) {
+  const query = new URLSearchParams({ targetKcal: String(targetKcal), bpm: String(bpm) });
+  return apiFetch<{ method: string; durationSec: number | null }>("/sessions/calorie-estimate?" + query, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+  });
+}
 
 export type SensorPreview = Pick<LiveTelemetry, "bpm" | "rpm" | "weightKg" | "speedKmh"> & {
   status: "ready" | "waiting" | "offline" | "busy";
@@ -29,6 +46,7 @@ export function fetchPreviewApi(): Promise<SensorPreview> {
 }
 
 export type StartSessionResult = {
+  weightKg?: number | null;
   sessionId: number;
   startTime: string;
   resumed: boolean;

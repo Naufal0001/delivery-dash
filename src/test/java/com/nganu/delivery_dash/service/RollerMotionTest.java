@@ -29,11 +29,11 @@ class RollerMotionTest {
     }
 
     @Test
-    void usesCalibrationForSpeedAndIntensity() {
+    void usesCalibrationForSpeedAndThreshold() {
         var custom = new RollerMotion(20, 2, 5);
         assertEquals(7.2, custom.speedKmh(1200), 1e-9);
         assertEquals(2200, custom.highRpmThreshold());
-        assertEquals(5.0, CalorieService.metFromRpm(custom.wheelRpm(1200.0)));
+        assertEquals(60.0, custom.wheelRpm(1200.0));
         assertThrows(IllegalArgumentException.class, () -> new RollerMotion(0, 2, 5));
     }
 }

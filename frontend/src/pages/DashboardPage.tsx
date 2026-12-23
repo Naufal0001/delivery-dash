@@ -22,10 +22,6 @@ import {
 
 const POLL_INTERVAL_MS = 2000;
 
-function hasSensorTelemetry(data: LiveTelemetry) {
-  return (data.rpm ?? 0) > 0 || (data.bpm ?? 0) > 0 || (data.weightKg ?? 0) > 0;
-}
-
 export function DashboardPage({
   profile,
   latestSession,
@@ -105,7 +101,7 @@ export function DashboardPage({
         if (cancelled) return;
         setLiveData(data);
         const kcal = data.caloriesKcal;
-        if (hasSensorTelemetry(data) && typeof kcal === "number") {
+        if (typeof kcal === "number") {
           const label = formatClock(new Date().toISOString());
           setCalorieHistory((current) => {
             const point = { label, value: kcal };
@@ -154,15 +150,9 @@ export function DashboardPage({
     offline: ["danger", t("Sensor terputus", "Sensors offline")],
     busy: ["neutral", t("Sepeda sedang digunakan", "Bike in use")],
   }[preview?.status ?? "waiting"];
-  const telemetry = sessionActive && liveData && hasSensorTelemetry(liveData)
-    ? liveData
-    : null;
+  const telemetry = sessionActive ? liveData : null;
   const liveCalories = telemetry?.caloriesKcal ?? null;
-  const liveCaloriesPerMinute =
-    telemetry?.caloriesPerMinute ??
-    (liveCalories !== null && elapsedSeconds > 0
-      ? liveCalories / (elapsedSeconds / 60)
-      : null);
+  const liveCaloriesPerMinute = telemetry?.caloriesPerMinute ?? null;
 
   const statistics: Array<{
     label: string;
@@ -175,14 +165,18 @@ export function DashboardPage({
       label: t("Berat Badan", "Weight"),
       value: sensors?.weightKg != null
         ? formatNumber(sensors.weightKg)
-        : profile.weight || "--",
+        : telemetry?.calorieWeightKg != null
+          ? formatNumber(telemetry.calorieWeightKg)
+          : profile.weight || "--",
       unit: "kg",
       icon: "weight",
       detail: sensors?.weightKg != null
         ? t("Langsung dari sensor", "Live from sensor")
-        : profile.weight
-          ? t("Dari profil Anda", "From your profile")
-          : t("Tambahkan berat di profil", "Add weight in profile"),
+        : telemetry?.calorieWeightKg != null
+          ? t("Berat awal sesi", "Starting weight")
+          : profile.weight
+            ? t("Dari profil Anda", "From your profile")
+            : t("Tambahkan berat di profil", "Add weight in profile"),
     },
     {
       label: t("Kecepatan", "Speed"),
@@ -242,6 +236,8 @@ export function DashboardPage({
           active={sessionActive}
           calories={liveCalories}
           caloriesPerMinute={liveCaloriesPerMinute}
+          method={telemetry?.calorieMethod}
+          weightKg={telemetry?.calorieWeightKg}
           history={calorieHistory}
         />
         <HeartRatePanel

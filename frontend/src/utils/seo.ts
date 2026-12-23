@@ -179,8 +179,8 @@ export function resolvePageSeo(
       return buildSeo(
         id ? "Kalkulator Kalori" : "Calorie Calculator",
         id
-          ? "Estimasi pembakaran kalori bersepeda berdasarkan profil tubuh dan durasi latihan."
-          : "Estimate cycling calorie burn based on body profile and workout duration.",
+          ? "Estimasi durasi bersepeda berdasarkan target kalori, rata-rata BPM, dan profil pengguna."
+          : "Estimate ride time using a calorie target, average heart rate, and rider profile.",
         "/calculator",
         "noindex, nofollow",
         lang,
