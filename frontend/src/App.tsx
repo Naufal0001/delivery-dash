@@ -384,18 +384,6 @@ function AppShell() {
           title={pageSeo.pageTitle}
         />
         <main>
-          {notice && (
-            <div className="app-notice" role="status">
-              <span>{notice}</span>
-              <button
-                aria-label="Tutup pesan"
-                onClick={() => setNotice("")}
-                type="button"
-              >
-                ×
-              </button>
-            </div>
-          )}
           <Routes>
             <Route
               element={

@@ -123,6 +123,7 @@ export function CalorieBurnPanel({
         <div className="dash-metric-chart">
           <LiveScrollingChart
             color="#b42318"
+            defaultYMax={100}
             emptyText={
               active
                 ? t(
@@ -137,6 +138,7 @@ export function CalorieBurnPanel({
             height={210}
             maxPoints={60}
             points={active ? history : []}
+            showZeroWhenEmpty
             unit="kcal"
           />
         </div>

@@ -131,9 +131,14 @@ const SENSOR_CONFIG: Record<SensorType, SensorViewConfig> = {
 }
 
 function formatVal(value: number | null, decimals: number): string {
-  if (value == null) return "--"
-  return decimals > 0 ? value.toFixed(decimals) : String(Math.round(value))
+  const safe = value ?? 0
+  return decimals > 0 ? safe.toFixed(decimals) : String(Math.round(safe))
 }
+
+const ZERO_CHART_POINTS: ChartSample[] = Array.from({ length: 12 }, (_, i) => ({
+  label: `${i}`,
+  value: 0,
+}))
 
 function buildSmoothPath(coords: Array<{ x: number; y: number }>): string {
   if (coords.length === 0) return ""
@@ -159,6 +164,8 @@ function buildSmoothPath(coords: Array<{ x: number; y: number }>): string {
 
 function SensorAreaChart({
   points,
+  isLive,
+  hasData,
   latestValue,
   unit,
   decimals,
@@ -168,6 +175,8 @@ function SensorAreaChart({
   gradientId,
 }: {
   points: ChartSample[]
+  isLive: boolean
+  hasData: boolean
   latestValue: number
   unit: string
   decimals: number
@@ -176,6 +185,7 @@ function SensorAreaChart({
   ariaLabel: string
   gradientId: string
 }) {
+  const { t } = useLanguage()
   const WIDTH = 680
   const HEIGHT = 215
   const PAD = { top: 28, right: 38, bottom: 28, left: 38 }
@@ -207,14 +217,26 @@ function SensorAreaChart({
       ? `${linePath} L${last.x.toFixed(1)},${(PAD.top + innerH).toFixed(1)} L${first.x.toFixed(1)},${(PAD.top + innerH).toFixed(1)} Z`
       : ""
 
-  const xLabels = coords
-    .filter(
-      (_, idx) =>
-        idx === 0 ||
-        idx === coords.length - 1 ||
-        (coords.length > 3 && idx === Math.floor(coords.length / 2)),
-    )
-    .map((point) => ({ x: point.x, text: point.label, bold: point === last }))
+  const xLabels =
+    isLive && !hasData
+      ? [
+          { x: PAD.left, text: "-30s", bold: false },
+          { x: PAD.left + innerW * 0.28, text: "-20s", bold: false },
+          { x: PAD.left + innerW * 0.56, text: "-10s", bold: false },
+          { x: PAD.left + innerW, text: t("Sekarang", "Now"), bold: true },
+        ]
+      : coords
+          .filter(
+            (_, idx) =>
+              idx === 0 ||
+              idx === coords.length - 1 ||
+              (coords.length > 3 && idx === Math.floor(coords.length / 2)),
+          )
+          .map((point) => ({
+            x: point.x,
+            text: point.label,
+            bold: point === last,
+          }))
 
   const pillText = `${formatVal(latestValue, decimals)} ${unit}`
   const pillWidth = Math.max(68, pillText.length * 7.6 + 18)
@@ -418,7 +440,7 @@ export function SensorMonitorView({
   const records = detail?.records ?? []
   const live = mode === "realtime"
   const samples = monitor.samples[sensorType]
-  const chartPoints: ChartSample[] = live
+  const rawChartPoints: ChartSample[] = live
     ? samples.map((point) => ({
         label: formatClock(point.at),
         value: point.value,
@@ -427,7 +449,10 @@ export function SensorMonitorView({
   const currentVal = live
     ? (samples.at(-1)?.value ?? null)
     : (detail?.latestValue ?? null)
-  const values = chartPoints.map((point) => point.value)
+  const hasRealData = currentVal != null || rawChartPoints.length > 0
+  const chartPoints: ChartSample[] =
+    rawChartPoints.length > 0 ? rawChartPoints : ZERO_CHART_POINTS
+  const values = rawChartPoints.map((point) => point.value)
   const avgVal =
     detail?.stats.average ??
     (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
@@ -439,11 +464,16 @@ export function SensorMonitorView({
     (live ? monitor.thresholds[sensorType] : detail?.threshold) ??
     cfg.defaultThreshold
   const rangeInfo =
-    currentVal == null ? null : cfg.getRange(currentVal, threshold, lang)
-  const sensorActive = live && currentVal != null
-  const lastUpdateText = formatClock(
-    live ? samples.at(-1)?.at : detail?.lastUpdatedAt,
-  )
+    currentVal == null
+      ? {
+          cls: "bpm-range-pill--neutral",
+          label: t("Belum ada data", "No data"),
+        }
+      : cfg.getRange(currentVal, threshold, lang)
+  const rawTimestamp = live ? samples.at(-1)?.at : detail?.lastUpdatedAt
+  const lastUpdateText = rawTimestamp
+    ? formatClock(rawTimestamp)
+    : t("Belum ada data", "No data")
   const emptyText = live
     ? monitor.message
     : loading
@@ -484,7 +514,7 @@ export function SensorMonitorView({
               type="button"
             >
               <Icon name="activity" size={14} />
-              <span>{live ? monitor.label : "Live"}</span>
+              <span>Live</span>
             </button>
             <span className="bpm-mode-pill__sep" aria-hidden="true" />
             <div className="bpm-hist-dropdown-wrap" ref={periodMenuRef}>
@@ -570,24 +600,22 @@ export function SensorMonitorView({
               <span>{unit}</span>
             </div>
 
-            {rangeInfo && (
-              <span className={`bpm-range-pill ${rangeInfo.cls}`}>
-                <svg
-                  aria-hidden="true"
-                  fill="currentColor"
-                  height="14"
-                  viewBox="0 0 20 20"
-                  width="14"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.707-9.293a1 1 0 0 0-1.414-1.414L9 10.586 7.707 9.293a1 1 0 0 0-1.414 1.414l2 2a1 1 0 0 0 1.414 0l4-4Z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span>{rangeInfo.label}</span>
-              </span>
-            )}
+            <span className={`bpm-range-pill ${rangeInfo.cls}`}>
+              <svg
+                aria-hidden="true"
+                fill="currentColor"
+                height="14"
+                viewBox="0 0 20 20"
+                width="14"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.707-9.293a1 1 0 0 0-1.414-1.414L9 10.586 7.707 9.293a1 1 0 0 0-1.414 1.414l2 2a1 1 0 0 0 1.414 0l4-4Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              <span>{rangeInfo.label}</span>
+            </span>
 
             <div className="bpm-readout__updated">
               <Icon name="time" size={14} />
@@ -595,77 +623,20 @@ export function SensorMonitorView({
                 {t("Pembaruan Terakhir:", "Last Update:")} {lastUpdateText}
               </span>
             </div>
-
-            {live && (
-              <div
-                className={`bpm-sensor-status ${
-                  sensorActive
-                    ? "bpm-sensor-status--active"
-                    : "bpm-sensor-status--idle"
-                }`}
-                role="status"
-              >
-                <span className="bpm-sensor-status__icon" aria-hidden="true">
-                  {sensorActive ? (
-                    <svg
-                      fill="none"
-                      height="15"
-                      stroke="currentColor"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2.6"
-                      viewBox="0 0 24 24"
-                      width="15"
-                    >
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                  ) : (
-                    <svg
-                      fill="none"
-                      height="15"
-                      stroke="currentColor"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2.4"
-                      viewBox="0 0 24 24"
-                      width="15"
-                    >
-                      <circle cx="12" cy="12" r="9" />
-                      <path d="M12 8v4" />
-                      <path d="M12 16h.01" />
-                    </svg>
-                  )}
-                </span>
-                <div className="bpm-sensor-status__copy">
-                  <strong>
-                    {sensorActive
-                      ? t("Sensor Aktif", "Sensor Active")
-                      : monitor.message}
-                  </strong>
-                  <small>
-                    {sensorActive
-                      ? t("Data sedang diterima", "Receiving sensor data")
-                      : monitor.label}
-                  </small>
-                </div>
-              </div>
-            )}
           </div>
 
-          {currentVal != null && chartPoints.length ? (
-            <SensorAreaChart
-              ariaLabel={cfg.chartAria(lang)}
-              decimals={cfg.decimals}
-              gradientId={`sensorAreaFill-${sensorType}`}
-              latestValue={currentVal}
-              points={chartPoints}
-              unit={unit}
-              yMinMax={cfg.yMinMax}
-              yStep={cfg.yStep}
-            />
-          ) : (
-            <div className="bpm-chart-wrap sensor-empty">{emptyText}</div>
-          )}
+          <SensorAreaChart
+            ariaLabel={cfg.chartAria(lang)}
+            decimals={cfg.decimals}
+            gradientId={`sensorAreaFill-${sensorType}`}
+            hasData={hasRealData}
+            isLive={live}
+            latestValue={currentVal ?? 0}
+            points={chartPoints}
+            unit={unit}
+            yMinMax={cfg.yMinMax}
+            yStep={cfg.yStep}
+          />
         </div>
 
         <div className="bpm-bottom-row">

@@ -59,6 +59,7 @@ export function HeartRatePanel({
         <div className="dash-metric-chart">
           <LiveScrollingChart
             color="#e11d48"
+            defaultYMax={180}
             emptyText={
               active
                 ? t("Menunggu data sensor detak jantung…", "Waiting for heart rate sensor data…")
@@ -67,6 +68,7 @@ export function HeartRatePanel({
             height={210}
             maxPoints={60}
             points={active ? history : []}
+            showZeroWhenEmpty
             unit="BPM"
           />
         </div>
